@@ -19,7 +19,11 @@ A tribute to Commodore's 1982 Christmas demo, for a stock PAL Commodore 64.
 
 I did not write the code. The idea, the direction and the feedback on every version are mine. The 6502 assembly, the music and the graphics were made by an AI, Claude Opus 5.6.
 
-The village started from the original PETSCII screen: I reworked it with Gemini, and Claude redrew the result as a 320x200 C64 picture. Those two concept images are in `karacsony/falu/art/`.
+**Working from the original:** we did not work from a video. Claude ran the 1982 disk image in VICE, and used the BASIC listing and disassembly in TroZ's [C64ChristmasWeb](https://github.com/TroZ/C64ChristmasWeb) project as a reference. The scenes were redesigned and the code was written from scratch. The loading screen repeats the original's text, and the notes of the Bach invention were read from its data.
+
+**The Commodore logo** was not copied from the original. A script, [`logo.py`](karacsony/nyito/tools/logo.py), draws it from geometric shapes in 3D and adds the snow.
+
+**The village** started from the original PETSCII screen: I reworked it with Gemini, and Claude redrew the result as a 320x200 C64 picture. Those two concept images are in `karacsony/falu/art/`.
 
 ## Credits
 
