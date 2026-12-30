@@ -13,7 +13,7 @@ A tribute to Commodore's 1982 Christmas demo, for a stock PAL Commodore 64.
 | Length | about 9 minutes, then it starts again |
 | Tested | VICE only, **not yet on real hardware**. Please open an issue if you try it |
 
-The ready-to-run disk image is under [Releases](https://github.com/majdnemkocka/seasons-greetings-from-a-commodore/releases/latest).
+**Download:** [seasons-greetings-from-a-commodore.zip](download/seasons-greetings-from-a-commodore.zip) (D64 disk image, README and licenses)
 
 ## How it was made
 
