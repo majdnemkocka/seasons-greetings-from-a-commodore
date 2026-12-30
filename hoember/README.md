@@ -1,65 +1,32 @@
-# Hóember jelenet, 1. változat (2026-12-28)
+# Snowman
 
-PAL C64, bővítés nélkül. A rózsaablak fehér képéből indul, és ismét teljesen fehér képpel ér véget. Onnan indulhat a záró reklám.
+Hungarian original: [README.hu.md](README.hu.md). It describes the first version of the scene, with the measurements of that time; this page describes the current one.
 
-| Fájl | Mire jó |
-|---|---|
-| `hoember.prg` | önállóan futtatható jelenet (14,7 KB); a végén a fehér képnél megáll |
-| `karacsony-7-proba.d64` | a teljes demó a hóemberrel; a jelenet után a demó elölről indul |
-| `hoember-telefon.mp4` | telefonra való videó hanggal (57 mp) |
-| `hoember-forras.zip` | forrás, rajzoló- és mérőeszközök |
+Starts from the white of the rose window and ends white again, when a snowball hits the camera.
 
-## Fordítás
-Kell: `acme`, `python3` + `numpy` + `Pillow`, lefordított Bitfire (e22bbde), lefordított `karacsony-2`.
+## What you see
 
-    BITFIRE=... KARACSONY=... ./build.sh                                          # build/hoember.prg, H1.lz, H2.lz
-    tools/teljes.sh <karacsony MÁSOLATA> <fa> <gyertya> <varos> <rozsa>           # build/teljes.d64 (az öt mappa előbb lefordítva)
+1. A snowstorm on white clears in the middle: a yard at night, a house, a lamp, two children and a bare snowman.
+2. The snowman gets a face, arms, a scarf, a string of lights and a hat.
+3. It dances, bends, twists and jumps, and the children dance with it. Three snowballs hit it on the beat. The snow in front reads "FROSTY'S SONG MELTED IN LEGAL REVIEW."
+4. At the end a snowball bursts on the camera and paints the picture white.
 
-Kapcsolók: `MERES=1` terhelésmérés, `LASSU=1` 5 mp töltési késedelem, `SZEMET=1` (teljes.sh) nagy fájl töltése a végzóna alatt. Átadás előtt kell egy kapcsoló nélküli `build.sh`.
+## How it works
 
-## Mi látszik
-1. A rózsaablak fehérjében szél támad, szürke pelyhek sodródnak (közben tölt a jelenet).
-2. A hóvihar közepe kitisztul, és előtűnik az éjszakai udvar: téglaház, lámpa, fenyők, két gyerek, középen a csupasz hóember. Hozzá recsegő gramofonhang.
-3. A hóember felöltözik: arc, karok, sál, fényfüzér, kalap.
-4. Táncol: hajlik, csavarodik, összenyomódik és kiugrik, a feje és az orra vele fordul. A 34 égő a testén körbefut, elöl jön, hátul eltűnik. A két gyerek vele táncol.
-5. Az egyik gyerek hógolyót dob, az a kamerán szétcsattan, és fehérre festi a képet. A hó lassan lecsúszik.
+- **Mode:** multicolor bitmap.
+- **Body:** 120 lines, redrawn by unrolled code that the C64 generates from `$e000`. Each line comes from a table of 16 elastic shapes in 16 horizontal positions. The top 80 lines are redrawn in every frame. The bottom 40 have 8 positions and are redrawn in two halves, at 25 frames per second.
+- **Movement:** lean, twist and squash are three separate spring models. Higher lines follow the lower ones with a delay, and this makes the body bend and twist.
+- **Lights:** 34 bulbs run around the body, in front and behind, with a dynamic sprite multiplexer. The remaining sprites make the face, scarf, arms and hat.
+- **Snow on the camera:** a pixel-exact circle with a noisy edge, calculated with logarithm tables.
+- **Music:** Deck the Halls (traditional) as electro swing, with the sound of an old gramophone at the start.
 
-## Hogyan működik
-- **Test:** a 120 sor minden kockán újrarajzolódik, induláskor generált, kiterített kóddal (`$e000`-tól). 16 rugalmas alak, mindegyik 16 eltolással (alul 8). A tábla futásidőben készül a `$a000-$c7ff` területre. Az alsó 40 sor két fele felváltva, 25 kép/mp-cel frissül.
-- **Rugalmasság:** dőlés, forgás és összenyomás külön-külön rugómodell. A magasabb sorok késve követik az alsókat, ebből lesz a hajlás és a csavarodás.
-- **Fényfüzér:** 34 égő, dinamikus sprite-multiplexerrel. A maradék sprite-okból van az arc, a sál, a két kar és a kalap.
-- **Hófolt:** képpontos kör, zajos peremmel, logaritmustáblából számolva.
-- **Zene:** Deck the Halls (hagyományos, közkincs) electro swing feldolgozásban, 32 ütem, 2560 kocka (51 mp). SID-trükkök: gramofonhang sáváteresztő szűrővel és recsegéssel, kockánként elhangolt fűrészfog („supersaw”), tolósíp. Az utolsó versszak egy hanggal feljebb szól.
+Built by the top-level `build.sh`; `./ujra.sh hoember` rebuilds only this part and the disk. Switches for tests: `MERES=1` measures raster load, `LASSU=1` simulates a loading delay of 5 seconds.
 
-## Mérés (VICE 3.7.1, zenével)
-| Vizsgálat | Eredmény |
-|---|---|
-| Kihagyott kocka, 2850 kockán | 0 |
-| Kockánkénti munka | gyakorlatilag tele van a gépidő: a félsorszámláló csúcsa 155 a 156-ból, a kockák kb. fele csak a 214. sor után készül el. Új effekt csak valami rovására fér be |
-| Egykockás felvillanás a teljes képen (`tools/fekete.py`) | 0 |
-| Fényfüzér a tánc alatt (`tools/fenyek.py`) | 31 648 égőből 148 hiányzik (0,5%), 100 kockán |
-| Sál, karok a kb. 1820 kockás tánc alatt (`tools/karok.py`) | ép: a 3. fénypár megszakítása a sál és a kar képének végéig vár (`vy+3`); a `karok.py` a várakozás nélküli helyzetet számolja (30 és 10 kocka) |
-| Dallam a hangfelvételen (`tools/dallam.py`) | 95 hangból 94 egyezik a programozott kottával; az egy eltérés egy pengetett hang |
-| Teljes lemez a belépéstől az újraindulásig | végigfut, 131 szabad blokk |
-| 5 mp késedelem és nagy fájl (`$3bff`-ig) a végzóna alatt | a jelenet végigfut, a demó újraindul |
+## Measured in VICE 3.7.1
 
-**Valódi C64-en és valódi meghajtóval nem futott.** A dallam ritmusa fejből készült, füllel ellenőrzendő (a mérés csak a hangmagasságot nézi).
+No missed frame, but the machine is practically full: the peak is 155 of 156 units, where one unit is two raster lines. A new effect only fits if something else goes. Not tested on real hardware.
 
-## Csatlakozás
-**Be** (`jmp $0810`, I=1): a rózsaablak README-je szerint. Két lemezfájl: H1 `$0810-$3bdf` (a rózsa tölti be), H2 `$4800-$b6cf` (a jelenet tölti be a hóvihar alatt). A H1 végén csak 33 bájt szabad a betöltő `$3c00`-ás területéig.
+## Joining the other scenes
 
-**Ki** (`jmp $0810`, I=1): `$01=$35`, üres verem, 1. bank (`$dd00=2`), multicolor bitkép `$6000` (csupa `$ff`), képernyő `$4400` (csupa `$11`), színmemória 1, `$d018=$18`, `$d016=$18`, `$d011=$3b`, `$d020=1`, `$d021=0`. **A hócsomók a képen maradnak, a szél tovább fúj**: képük `$4300`, számláló `$80`, helyük `$84-$8b` (alsó) és `$8c-$93` (felső bájt); a reklám innen folytatja. `$d01a=1`, a `$fffe` vektor a végzónáé: `cli` előtt át kell írni.
-
-**Végzóna** (a következő jelenet töltése alatt foglalt): `$4000-$7fff`, nulla lap `$80-$93`. Minden más szabad (`$d000-$dfff` alá nem lehet tölteni, `$3c00-$3df8` és `$c0-$ca` a betöltőé).
-
-**Töltés:** egyetlen `link_load_next_comp` a `src/zaro.asm`-ben; több fájl esetén a belépő tölti be a sajátját. A zóna legalább 128 kockáig tart; a hócsomók soronként rajzolódnak ki, és a kilépéskor a képen maradnak.
-
-Az ideiglenes újraindítás a `src/ujra.asm` (`$0810`). Ennek a helyére jön a reklám, az újraindító pedig a reklám végére.
-
-## Eltérések a tervtől (TERV.md 5.5) és saját döntések
-- **Méret: 14 702 bájt a lemezen**, a 16 KB-os kereten belül.
-- A digitális dob (`$d418`) kimaradt, mert nincs rá gépidő. Helyette gramofonhang és szűrős dobok szólnak.
-- 40 helyett 34 égő: ennyi fér el sprite-ütközés nélkül.
-- Az alsó 40 sor 25 kép/mp-cel frissül, a többi 50-nel.
-- Bekerült: forgó arc és orr, karok, sál, a ház, a lámpa, a fenyők, a két gyerek 8-8 tánclépéssel.
-- A töltés alatt nem áll a kép: hóvihar fúj a fehéren.
+- **In:** `jmp $0810`, interrupts off, in the state described in the [rose window README](../rozsa/README.md). Two disk files, 16,117 bytes packed. H1 ends at `$3bf8`, 8 bytes below the loader.
+- **Out:** `jmp $0810`, interrupts off, VIC bank 1, multicolor bitmap at `$6000`, all white. **The lumps of snow stay on screen:** the commercial continues them from the same variables.

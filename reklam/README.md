@@ -1,60 +1,38 @@
-# Záró reklám jelenet, 1. változat (2026-12-28)
+# The commercial, credits and restart
 
-PAL C64, bővítés nélkül. A hóember végi fehér képből indul (hógolyó a kamerán), és a demó elejének töltőképébe ér vissza.
+Hungarian original: [README.hu.md](README.hu.md). It describes the first version of the scene, with the measurements of that time; this page describes the current one.
 
-| Fájl | Mire jó |
+The white picture of the snowman turns out to be snow on a shop window. Behind it a C64 proves the claims of the 1982 commercial, and the scene ends where the demo began.
+
+## What you see
+
+| On the monitor | What the machine does |
 |---|---|
-| `reklam.prg` | önállóan futtatható jelenet (15,8 KB); a végén a fekete képnél megáll |
-| `karacsony-8-proba.d64` | a teljes demó, mind a hat új jelenettel; a reklám után elölről indul |
-| `reklam-telefon.mp4` | telefonra való videó hanggal (68 mp, 4 MB) |
-| `reklam-forras.zip` | forrás, rajzoló- és mérőeszközök |
+| `RUN` | someone types on the BASIC start screen, and Bach starts |
+| 64K MEMORY | the real contents of RAM scroll by, and a counter goes up to 65536 |
+| 16 COLORS | a plasma with all 16 colours, two per cell |
+| HI-RES GRAPHICS | a shaded tree turning in space, 96x96 pixels, 16 pre-drawn phases |
+| SPRITE ANIMATION | the snow in front of the shop winds itself around the tree |
+| SOUND SYNTHESIS | an oscilloscope drawn from the real output of SID voice 3 (`$d41b`, `$d41c`) |
+| CP/M OPTION | the music stops: "Bdos Err On A: Bad Sector" |
 
-## Mi látszik
-1. A fehér képről lecsúszik a hó: kiderül, hogy egy kirakat üvegén volt. Mögötte monitor, C64, fenyő, diótörő, ajándékok. Az üveg előtt végig 32 hópehely esik.
-2. BASIC kezdőkép, valaki begépeli: RUN. Megszólal Bach (BWV 784, az eredeti demó adataiból).
-3. A gép sorban bebizonyítja az 1982-es reklám állításait:
-   - **64K MEMORY:** a gép valódi memóriája gördül végig, a számláló 38911-ről 65536-ig megy.
-   - **16 COLORS:** plazma mind a 16 színnel.
-   - **HI-RES GRAPHICS:** térben forgó, árnyékolt fenyő.
-   - **SPRITE ANIMATION:** a kirakat előtt eső hó feltekeredik, és a fa körül kering.
-   - **SOUND SYNTHESIS:** a rajzolt hullám a SID 3. hangjának valódi kimenete (`$d41b`, `$d41c`).
-   - **CP/M OPTION:** a zene elnémul, "Bdos Err On A: Bad Sector".
-4. Finálé: minden egyszerre. "THE PERFECT HOLIDAY GIFT", belóg egy árcédula: "ONLY $595 1982". Megfordul: "MERRY XMAS", a monitoron "THANKS TO THE 1982 TEAM!", majd "MERRY CHRISTMAS!".
-5. A kirakat fényei kialszanak, a monitor képe ponttá esik össze, a pont hópehelyként lehull, és elkezdődik a demó elejének havazása.
+Then everything runs at once, a price tag drops in, and the credits scroll. The shop goes dark, the monitor picture shrinks to a point, the point opens into a snowflake, and the demo starts again.
 
-## Fordítás
-Kell: `acme`, `python3` + `numpy` + `Pillow`, a VICE karakter-ROM-ja, lefordított Bitfire (e22bbde), lefordított `karacsony-2`.
+## How it works
 
-    BITFIRE=... KARACSONY=... ./build.sh                                              # build/reklam.prg, R1..R4.lz
-    tools/teljes.sh <karacsony MÁSOLATA> <fa> <gyertya> <varos> <rozsa> <hoember>     # build/teljes.d64 (a hat mappa előbb lefordítva)
+- **Mode:** multicolor bitmap. Up to 32 sprite flakes fall in front of the window.
+- **Scrolling credits** (`src/gorg.asm`, `tools/gorg.py`): the bitmap moves up one pixel every two frames. The program writes a separate copy routine for each row at run time, and it copies only where there is text. Eight flakes fall below. At the end a colour wave runs through "I WISH YOU A MERRY XMAS AND A HAPPY NEW C=64 YEAR!".
+- **Hidden file:** the code of the credits (R5) waits in the RAM under `$d000` until other effects free their memory.
+- **CP/M:** the text and layout follow the original Commodore disk; sources: [1](https://www.pagetable.com/?p=1312), [2](https://www.pagetable.com/?p=1315). The letters are 5 pixels wide (`tools/cpm.py`).
+- **Music:** J. S. Bach, Invention No. 13 in A minor (BWV 784), as breakbeat. The credits play the real ending of the piece.
 
-Kapcsolók: `GYORS=1` kihagyja a képek újrarajzolását, `MERES=1` terhelésmérés, `LASSU=1` 5 mp töltési késedelem. Átadás előtt kell egy kapcsoló nélküli `build.sh`.
-Felvétel: `nez.sh` (önálló), `lnez.sh` (teljes lemezről, `KOR=2` a második kör), `ket.sh` (két félben, méréssel).
+Built by the top-level `build.sh`; `./ujra.sh reklam` rebuilds only this part and the disk. Switches for tests: `MERES=1` measures raster load, `LASSU=1` simulates a loading delay of 5 seconds.
 
-## Csatlakozás
-- **Be:** `jmp $0810`, a hóember README-je szerint. Az első fájl (R1) a hóember végzónája alatt töltődik; a másik hármat a belépő tölti, közben szürke hócsomók csúsznak a fehér képen.
-- **Ki:** a `src/veg.asm` betölti a k1, k2, k4, k3 fájlt, a töltőkép sprite-jait (`reteg.bin`, 512 bájt) az I/O alá, `$de00`-ra másolja, majd `lda #1 / jmp $c400`. Ez felülírja a `$0200-$07ff`, `$c400-$c7ff` és `$ff40-$fff9` területet. Az ideiglenes újraindító (`ujra.asm`) így már nem kell.
-- **Lemezsorrend:** ... H1, H2, R1, R2, R3, R4, k1, k2, k4, k3.
+## Update rates
 
-## Memória
-`$0810-$3baf` kód és táblák (R1; `$3c00`-ig 81 bájt szabad), `$4000-$43ff` futásidejű táblák, `$4400` képernyő, `$4800-$5fff` sprite-ok és zene (R2), `$6000` bitkép, `$8000-$cfff` a kirakat képe, színei, fafázisok és zene (R3), `$e000-$ff7f` fafázisok (R4).
-Lemezen a négy fájl 16 012 bájt (keret 18 KB). A próbalemezen **69 blokk** maradt szabad.
+The music and the snow run at 50 frames per second. The effects on the monitor are slower, because each fills a large part of a bitmap. The first version measured 25 for the plasma and the oscilloscope and about 40 for the memory scroll; the credits move at 25.
 
-## Mérés (VICE 3.7.1, PAL)
-A zene és a hópelyhek mindig 50 kép/mp-cel mennek. A monitoron lévő effekt frissítése másodpercenként: hócsúszás 39-40, memória 41, plazma 25, fa 43-46 (egy-egy új fázis ennek kb. a fele), szkóp 25, CP/M 50, finálé 31, árcédula 42, zárás kb. 41.
-- A dallam a felvett hangból visszamérve: 253 hangból 250 egyezik.
-- Teljes lemezről két egymás utáni körben végigfutott; a két kör 500 összevetett kockája legfeljebb 7 képpontban tér el.
-- 5 mp-es töltési késedelemmel is hibátlanul indul (önálló változatban próbálva).
-- **Valódi C64-en nem futott.**
+## Joining the other scenes
 
-## Eltérések a tervtől (TERV.md 5.6) és saját döntések
-- Az effektek nem kis ablakokban futnak a lista mellett, hanem egymás után kitöltik a monitort: telefonon is látszanak.
-- A fa 48x24-es drótváz helyett 96x96-os, árnyékolt, 16 előre rajzolt fázissal.
-- Nem az egész kép esik össze, hanem az elsötétült kirakatban a monitoré.
-- A 2. bank helyett az 1. bankot használja, így a hóember fehér képe megszakítás nélkül átvehető.
-- A kirakat felirata "A COMMODORE 64", az ár mellett ott az évszám: idézet, nem valódi hirdetés.
-- A Bach-darabból 13 ütem és egy rövid finálé szól, dúr záróakkorddal, összesen 59 mp.
-
-## Az összefűzéskor javítva
-- Az árcédula 12 képponttal feljebb áll meg, így nem takar a feliratból.
-- A demó elejének havazásában 22 kockánként kimaradó pelyhek: a `karacsony/keret` hibája volt.
+- **In:** `jmp $0810`, interrupts off, in the state described in the [snowman README](../hoember/README.md). Five disk files, 18,377 bytes packed: R1, R5, R2, R3, R4.
+- **Out:** `src/veg.asm` loads the loading screen again and continues with `jmp $c400`, `A=1`.

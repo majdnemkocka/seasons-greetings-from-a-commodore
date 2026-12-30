@@ -1,29 +1,32 @@
-# Karácsonyi demó, 2. változat: töltőkép, hóesés, falu, ráközelítés az ablakra
+# Loading screen, snowfall, village, zoom
 
-PAL C64, bővítés nélkül, 1541-es meghajtóval. Emulátorban (VICE 3.7.1) tesztelt, valódi gépen még nem.
+Hungarian original: [README.hu.md](README.hu.md).
 
-## Futtatás
-`x64sc karacsony.d64`, vagy valódi gépen `LOAD"*",8,1`, majd `RUN`. A meghajtó maradjon bekapcsolva végig, a demó menet közben is tölt.
-Kikapcsolt gyorstöltő-cartridge ajánlott, mert a demónak saját betöltője van.
+The first part of the demo, from the boot program to the yellow room behind the window. The other scenes also use its loader.
 
-## Fordítás
-1. Bitfire: `git clone https://github.com/bboxy/bitfire`, a `betolto/config.inc`-et másold a gyökerébe, majd fordítsd le (dali, d64write, loader).
-2. `BITFIRE=/az/utvonal ./build.sh`. Kell hozzá acme, python3, numpy, Pillow. Eredmény: `build/karacsony.d64`.
+## Folders
 
-## Felépítés
-- `boot/`: indítóprogram, telepíti a betöltőt. `keret/`: a behavazódó töltőkép ($c400 és $05e0).
-- `kozos/`: a hóesés motorja és a harang. A nyitó és az átvezető ugyanazt a forrást fordítja, ugyanazokkal a nulla lapos változókkal és pufferekkel, ezért adható át a hó.
-- `nyito/`: hóesés és embléma. Az eltűnés előtt már a háttérben tölt. Töltés közben (`nest`) a kocka munkáját a megszakítás végzi, a főprogram a betöltőé.
-- `hid/`: átvezető ($a400). A behavazott logó és a felirat (`felirat.asm`, `betu.py`) kint marad, amíg a falu készül, majd FLD-vel alulról emelkedő falu. A `$d011`-et a CIA2 időzítő NMI-je írja 5 soronként. A végén a pelyhek helye átkerül a falu saját havába (`vetes`).
-- `falu/`: a havas falu 5b, átvezetőből indítható belépéssel (`FALU_be0`-`be3`) és a dal végén a `src/veg.asm` betölti a zárót.
-- `zoom/`: a falu zárása ($8000). A macskás ablak felgyullad, a macska kiugrik, a kamera az ablakon át a szobába repül. `zoom.py` rajzolja és tömöríti a kockákat (a jobb oldal a bal tükörképe), `bont.asm` bontja ki őket három váltott képernyőre, `helyez.py` osztja el a memóriában. A végén ideiglenesen újraindul a demó.
-- `betolto/`: a Bitfire (Tobias Bindhammer, BSD 3-Clause, lásd LICENSE) forrásai és a belőle kivont kis nyers betöltő (`nyers.asm`).
-- `tools/`: `felvetel.py` (minden képkocka a VICE bináris monitorán át), `elemez.py` (álló kockák keresése), `film.py`, `toro.py`.
+| Folder | Contents |
+|---|---|
+| `boot/` | start program, installs the loader |
+| `keret/` | the loading screen that gets snowed in (`$c400`) |
+| `kozos/` | snow engine and bells, shared by the opening and the transition |
+| `nyito/` | snowfall and logo, see [its README](nyito/README.md) |
+| `hid/` | transition from the logo to the village (`$a400`) |
+| `falu/` | the snowy village, see [its README](falu/README.md) |
+| `zoom/` | the cat's window and the flight into the room (`$8000`) |
+| `betolto/` | configuration and sources used from Bitfire (BSD 3-Clause), and a small raw loader made from it (`nyers.asm`) |
+| `tools/` | frame capture through the VICE binary monitor, search for frozen frames |
 
-## A lemez fájljainak sorrendje (ez a forgatókönyv)
-Két nyitófájl, a talapzat nélküli logó, a falu rajza és színei csomagolva ($e000), betöltő $3c00-ra, átvezető, a falu programja, a záró fájljai (`Z1`-`Z3`), végül a töltőkép részei és a betöltő az újrakezdéshez. A pontos lista a `build2.sh` végén van.
+## How it works
 
-## Szabályok új jelenethez
-- `$00` értéke $37, `$dd02` értéke $3f maradjon. `$dd00`-ba csak $00-$03 írható.
-- $d000-$dfff alá nem lehet tölteni. A $3c00-$3df8 és a $c0-$ca a betöltőé.
-- A falu lejátszás közben nem tölt, mert a gépideje betelik.
+- **Loading screen:** a hires bitmap. Its flakes are drawn into the bitmap, and a sprite layer of double-width flakes falls with them, which costs very little CPU time while the disk loads.
+- **One snowfall, two programs:** the opening and the transition compile the same snow source with the same zero-page variables and buffers. That is why the flakes can pass from one program to the next without a jump.
+- **Transition:** the snowed-in logo stays on screen while the village is unpacked. The village then rises from below with FLD. A CIA 2 timer NMI writes `$d011` during the rise, and an invalid video mode (ECM and bitmap together) hides the last character row, so the picture appears pixel line by pixel line. At the end the flake positions are handed to the village's own snow.
+- **Zoom:** 52 pre-drawn frames in multicolor character mode, each with its own character set and screen. The right half mirrors the left. The frames are packed to about 20 KB and unpacked into three screen buffers. The window frame and the room behind it move at different depths.
+
+## Rules for scenes
+
+- Keep `$00` at `$37` and `$dd02` at `$3f`. Write only `$00`-`$03` to `$dd00`.
+- The loader cannot load under `$d000`-`$dfff`. It owns `$3c00`-`$3df8` and `$c0`-`$ca`.
+- The village does not load while it plays, because it uses the whole frame.

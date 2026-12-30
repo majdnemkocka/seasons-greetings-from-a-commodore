@@ -1,29 +1,29 @@
-# Havas falu, 7. változat
+# The snowy village
 
-PAL C64, bővítés nélkül. Emulátorban (VICE 3.7.1) tesztelt, valódi gépen még nem.
+Hungarian original: [README.hu.md](README.hu.md).
 
-Az 5b változathoz képest: a falakon és a havon nincs kockánkénti színváltás, új ablakalakok (táncoló pár, hegedűs), gyorsabb fénymotor.
-A teljes demó része, önállóan nem indul (az átvezető, `hid/`, indítja).
+Part of the full demo; the transition in `hid/` starts it, so it does not run alone.
 
-## Fordítás
-`./build.sh` - kell hozzá `acme`, `python3`, Pillow és numpy. Eredmény: `build/falu.prg`.
+- **Mode:** 320x200 hires bitmap, two colours per cell. Both VIC banks hold the same picture. Flakes are always drawn into the hidden one.
+- **Memory:** the second bitmap lies under `$d000`, so the main program runs with I/O switched off (`$01=$34`) and the interrupts switch it back on.
 
-## Felépítés
-- `tools/draw.py`: a grafika. Egy bitmap, cellánként két szín. A téglák vörös/barna/narancs tarkasága cellánként
-  tér el (árnyékban több a barna), a mélységet a fuga és a szórt árnyék adja. A korábbi, kockánként váltott színpárok kikerültek, mert vibráltak.
-- `tools/convert.py`: színtérképek, fényátmenetek, fényudvarok, füst- és ablakanimációk (`job`).
-- `tools/score.py`: a fények forgatókönyve ütemenként, a dallam és a lábdob hangjaiból is (`build/score.bin`). A tempót, sorrendet itt kell átírni.
-- `src/tricks.asm`: forgatókönyv-lejátszó, fénymotor (minden fénynek saját szintje, célja és tempója van), gyertyaláng (`flames`, `candle`), sétáló árnyék, kis animációk.
-- `src/main.asm`: hó, sprite-sorok, keret, füst. A hó törlését kiterített kód végzi, amelynek címeit a kirajzolás írja át.
-- A főprogram I/O nélkül fut ($01=$34), mert a B bank bitmapje a $d000 alá nyúlik; a megszakítások kapcsolják vissza.
+## Light
 
-## Fények és ablakok gépideje
-- Egy cella csak akkor íródik ki, ha tényleg új színt kap (`c_sz`), és a négy színtérképet közvetlen címzéssel írjuk.
-- Ha a hó későn készül el, vagy sok fény mozog, a színezés a következő kockán folytatódik (`rowk` vizsgálata a `lights`-ban). A zenére villanó fény kapja az első helyet.
-- Fényátmenet az üvegen: 11 fokozat. Minden második két szomszédos szín kockánkénti váltása (`ramp_a`, `ramp_b`), de csak amíg a fény mozog; álló fénynél a `NYUG` tábla állandó színre lép. A gyertyás ablakok és a lámpák lobbanásai rövidek, az aljukról azonnal visszatérnek.
-- Kockánként legfeljebb három kis animáció rajzolódik át (`JOBMAX`), a kép aljáig.
+- There are 17 windows and 3 street lamps. Each light has its own level, target and speed. `tools/score.py` holds the light score, tied to the melody and the kick drum.
+- A light fades in fine steps. On window glass, every second step alternates two neighbouring colours frame by frame, but only while the light is changing. A steady light always moves to a solid colour. Walls and snow never alternate.
+- A cell is written only if its colour changes. If the frame runs out of time, colouring continues in the next frame, and lights that flash to the music go first.
+- Small animations (rocking chair, dancers, cat, smoke) have their own timing. At most three are redrawn per frame (`JOBMAX`).
 
-## Mérés (a teljes lemezen, a falu 3600 kockája; `tools/meres_falu.py` a zip gyökerében)
-Kihagyott képváltás: 0, több futásban is. Kockánként váltakozó képpont: mediánban a kép 0,2%-a, legfeljebb 2%, csak ablakokban és lámpákban (az 5b-ben kb. 10%, falakon és havon is).
-Ablakanimációk: hintaszék, táncolók, hegedűs kb. 5-7 átrajzolás másodpercenként végig, a dobos résznél is.
-A zenére felvillanó ablakok a hang után 3-6 kockával (60-120 ms) sárgák.
+## Snow
+
+There are 46 flakes, drawn in software: 28 far, 11 middle and 7 near. Unrolled code erases them, and the drawing routine writes the addresses into that code.
+
+## Source
+
+- `tools/draw.py` draws the picture. The concept images are in `art/`.
+- `tools/convert.py` makes colour maps, fades, halos, smoke and window animations.
+- `src/tricks.asm` plays the light score; `src/main.asm` handles snow, sprite rows, borders and smoke.
+
+## Measured in VICE 3.7.1
+
+No missed frame in the 3600 frames of the scene, in several runs. A stop of 3 frames remains just before, when the village takes over from the transition. Not tested on real hardware.

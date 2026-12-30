@@ -32,6 +32,31 @@ The village started from the original PETSCII screen: I reworked it with Gemini,
 
 Rudolph and Frosty appear without their songs, because those are still under copyright.
 
+## The scenes, for sceners
+
+Everything runs on a stock PAL machine: no REU, no second SID, one side of a 1541 disk. Each folder's README has more detail.
+
+| Scene | Graphics mode | What is going on |
+|---|---|---|
+| [Loading screen](karacsony/README.md) | hires bitmap | snow in the bitmap plus a cheap sprite layer, falling while the disk loads; it settles on the letters |
+| [Snowfall and logo](karacsony/nyito/README.md) | multicolor characters | 80 sprite flakes in 8 depths, open top and bottom borders; the logo morphs inside its character set; "bullet time" turn from 49 pre-rendered frames, the other half mirrored; motion blur on the flakes |
+| [Village](karacsony/falu/README.md) | hires bitmap, double buffered | rises with FLD, `$d011` written from a CIA 2 NMI; 46 software flakes; 17 windows and 3 lamps follow a light score tied to the music; second bitmap under `$d000` |
+| [Zoom into the window](karacsony/README.md) | multicolor characters | 52 pre-drawn frames, one character set each, half mirrored, unpacked into 3 buffers while playing |
+| [Christmas tree](fa/README.md) | multicolor characters | 16 rotation phases as 16 character sets, so turning is only `$d018`/`$dd00`; 208 foliage cells lit in real time by the bulbs; 24-light spiral in real-time 3D |
+| [Candlelight](gyertya/README.md) | ECM characters | 4 background colours x 16 dither densities = 64 light levels; the light field is stored as logarithms, so flame strength is one addition; flame and smoke calculated line by line |
+| [Santa over the city](varos/README.md) | hires characters, double buffered | 2 pixels per frame with a colour per cell, colour RAM copied racing the beam; sprite skyline and foreground for parallax; FLD camera; Rudolph's nose casts real shadows between the roofs |
+| [Rose window](rozsa/README.md) | multicolor bitmap | a still bitmap where only colours move: 245 panes with their own real-time brightness, written by about 9.8 KB of generated unrolled code; mirrored in a marble floor |
+| [Snowman](hoember/README.md) | multicolor bitmap | 120 lines redrawn by generated code, 16 shapes x 16 positions; three spring models bend, twist and squash it; 34 lights on a dynamic sprite multiplexer; the frame is practically full |
+| [The commercial](reklam/README.md) | multicolor bitmap | the C64 proves the claims of 1982: real RAM scrolling, 16-colour plasma, 3D tree (pre-drawn phases), oscilloscope read back from SID voice 3, CP/M error; credits scrolled by copy routines written at run time |
+
+**Between the scenes:** Bitfire loads while the picture and the music keep going, with short waiting stages built into the transitions. Falling flakes keep their places from one program to the next. The order of the files on the disk is the script.
+
+**Pre-calculated or real time?** The logo turn, the zoom and the rotation of both trees are pre-drawn frames. The lighting, flame, smoke, nose shadows, window colours, snowman movement and spiral are calculated on the C64.
+
+**Sound:** one SID. The tree, candle, city and rose window use the shared player in `zene/zene2.asm`, about 1,180 cycles per frame at most. The other scenes use an older player.
+
+**Measured in VICE 3.7.1:** no missed frames in the village, city, rose window and snowman while the music plays, apart from a 3-frame stop when the village takes over from the transition. On the commercial's monitor, effects run below 50 frames per second.
+
 ## Building
 
 On Linux you need `acme`, `python3` with `numpy` and `Pillow`, `hexdump`, `c1541`, a C compiler, and the C64 character ROM at `/usr/share/vice/C64/chargen-901225-01.bin`.
@@ -60,7 +85,7 @@ The result is `ki/karacsony-teljes.d64`, byte for byte the same as the released 
 | `zene` | shared music player and tunes |
 | `tools` | measuring and recording scripts |
 
-Comments and notes are in Hungarian. The full development log is in [docs/naplo.hu.md](docs/naplo.hu.md).
+Every folder's README is in English, with the Hungarian original next to it as `README.hu.md`. The development log is in [docs/devlog.md](docs/devlog.md) ([Hungarian](docs/naplo.hu.md)). Comments in the source code are in Hungarian.
 
 ## License
 

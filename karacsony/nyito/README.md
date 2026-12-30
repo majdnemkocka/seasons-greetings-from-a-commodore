@@ -1,23 +1,19 @@
-# Hóesés: nyitójelenet, 3. változat (PAL C64, bővítés nélkül)
+# Snowfall and logo
 
-Futtatás: `hoeses3.prg` vagy `hoeses3.d64`, `RUN`. 39 másodperc, aztán elölről kezdi.
-Fordítás: `./build.sh` (python3, numpy, pillow, acme). `SKIP_ART=1` csak a programot fordítja újra.
+Hungarian original: [README.hu.md](README.hu.md).
 
-- `src/main.asm`: idővonal, pelyhek, embléma, átalakulás, háttér, megszakítások
-- `src/sound.asm`: hang; `src/setup.asm`, `src/setup2.asm`: egyszer futó kezdeti beállítás
-- `tools/logo.py`: a 3D-s embléma kockái, a tiszta és a behavazott állapot, a havasodás sorrendje
-- `tools/tiles.py`: háttérminták, hó-sprite-ok, pályatáblák, idővonal, események
+The opening: the logo appears in falling snow, gets covered, time stops, and the camera goes around it. Part of the full demo; it takes over the screen from the loading screen within one frame.
 
-## Hogyan működik
-- **Megjelenés, behavazódás, eltűnés:** a szemből látható emblémának saját karakterkészlete van. A `morph` rutin ezt írja át
-  képpontpáronként, minden második képkockán 16-18 karakternyi szeletet. Egy karakter 16 lépésben alakul át. A megjelenés és
-  az eltűnés rácsos szórással megy, a hó pedig alulról felfelé nő, abban a sorrendben, ahogy a 3D modellen megjelenik.
-- **Hóesés:** 80 pehely két, külön sebességgel eső csoportban (4-4 sprite, 10 sor, 27 vonalanként), nyitott alsó-felső kerettel.
-  Mind a 8 sprite-oszlop más mélység: más méret, szín és vízszintes sebesség. Egy oszlop tíz pelyhe egyenletesen teríti be a
-  368 képpont széles sávot, ami oldalt kilép, a túloldalon jön vissza. A szél lassan változik, a ringás 16 csatornán fut.
-  Mögöttük a távoli hó 64x24 képpontos, mindkét irányban gördülő karakterminta, amelynek a határa felülről halad lefelé.
-- **Megállt idő:** a két csoport a megálláskor pontosan egy vonalba ér, így a körbefordulás alatt egyetlen megszakítás-lánc elég.
-- **Körbefordulás:** az elülső négy oszlop balra, a hátsó négy jobbra úszik, oszloponként más sebességgel. A pelyhek képe a
-  kockánként megtett út hosszától függően elmosódik (álló, rövid, hosszú csík). Az embléma 49 kockája -90 és 90 fok közötti,
-  a kör másik fele tükrözött karakterkészlettel készül a másik VIC-bankból.
-- **Hang:** halk, szűrt szél, harangok (In dulci jubilo) oktávval feljebb szóló visszhanggal. Lassuláskor a hangmagasság is lecsúszik.
+- `src/main.asm`: timeline, flakes, logo, morphing, background, interrupts
+- `src/atkot.asm`, `src/atvet.asm`, `src/motor.asm`: handover from the loading screen's snow
+- `src/sound.asm`: sound
+- `tools/logo.py`: frames of the 3D logo and the order in which snow covers it
+- `tools/tiles.py`: background patterns, snow sprites, path tables, timeline
+
+## How it works
+
+- **Logo:** multicolor characters. Seen from the front it has its own character set, and the `morph` routine rewrites that set a few characters at a time. Each character changes in 16 steps. Snow grows upwards in the order it lands on the 3D model.
+- **Snow:** 80 flakes from 8 sprites, in two groups of four that fall at different speeds. There are 10 rows, 27 raster lines apart, and the top and bottom borders are open. Each of the 8 sprite columns is a different depth, with its own size, colour and sideways speed. Behind them a 64x24 pixel character pattern scrolls as distant snow.
+- **Frozen time:** when the snow stops, the two groups arrive exactly on the same lines, so one interrupt chain is enough during the turn.
+- **The turn:** 49 pre-rendered frames cover -90 to 90 degrees. The other half uses mirrored character sets in the other VIC bank. The front four sprite columns drift left and the back four right. Each flake image is blurred by the distance it moves in a frame.
+- **Sound:** soft filtered wind and bells (In dulci jubilo) with an echo one octave higher. When time slows down, the pitch drops with it.
