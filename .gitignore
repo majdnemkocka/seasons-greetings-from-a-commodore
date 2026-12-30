@@ -1,0 +1,6 @@
+ki/
+build/
+__pycache__/
+*.pyc
+bitfire/
+dist/

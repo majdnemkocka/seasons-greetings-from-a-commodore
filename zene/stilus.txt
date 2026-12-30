@@ -1,0 +1,9 @@
+# A jelenetek zeneje. Utana: ./ujra.sh fa gyertya varos hoember
+#   eredeti = ahogy a 4. kiadasban szolt
+#   S = Supremacy hangulat (zene/suprem.py): fa, gyertya, varos. Dallamok: Jingle Bells, Csendes ej, Up on the Housetop (kozkincs)
+# csak varos, hoember:
+#   K = Up on the Housetop / Deck the Halls lendületes, uj hangzassal
+fa S
+gyertya S
+varos S
+hoember eredeti
