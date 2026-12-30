@@ -8,12 +8,16 @@ A tribute to Commodore's 1982 Christmas demo, for a stock PAL Commodore 64.
 
 | | |
 |---|---|
-| Needs | PAL C64, 1541 drive, no expansions |
+| Needs | PAL C64, 1541 drive or an accurate emulation of one, no expansions |
 | Run | `LOAD"*",8,1`, then `RUN`. Leave the drive on; fastload cartridges off |
 | Length | about 9 minutes, then it starts again |
 | Tested | VICE only, **not yet on real hardware**. Please open an issue if you try it |
 
 **Download:** [seasons-greetings-from-a-commodore.zip](download/seasons-greetings-from-a-commodore.zip) (D64 disk image, README and licenses)
+
+> **Drive:** the disk loader (Bitfire) runs its own code inside the 1541. It needs a real 1541 or an accurate emulation of its processor, such as an Ultimate cartridge, Pi1541 or VICE. **SD2IEC and similar SD card readers are not expected to work:** the demo would probably stop after the first text. We have not tested this ourselves.
+>
+> **Magyarul:** a demó gyorstöltője saját kódot futtat az 1541-es meghajtóban, ezért valódi 1541 vagy annak pontos emulációja kell hozzá (például Ultimate, Pi1541 vagy VICE). SD2IEC-ről és hasonló SD-kártyaolvasóról várhatóan nem fut: valószínűleg az első felirat után megáll. Ezt mi magunk nem próbáltuk ki.
 
 ## How it was made
 
