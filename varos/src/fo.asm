@@ -1,5 +1,149 @@
 ; ===================== fociklus =====================
         !zone fo
+        !if NTSC {
+; 50 pictures in 60 frames. The heaviest ones need more than a frame of 263 lines: the next picture is calculated ahead
+; (N), waits in Q, and i0 takes it over; the colors are copied right there, in the interrupt.
+hatod   !byte 6
+jar     !byte 0                 ; pictures owed
+qkesz   !byte 0                 ; 1: a picture waits in Q
+fo      lda szk
+        beq +
+        lda #0
+        sta szk
+        sta fst
+        beq ++
++       jsr feny
+++      jsr mozg
+        jsr hatso
+        jsr hazfeny
+        jsr egkep
+        jsr hunyor
+        jsr felirat
+        lda veg
+        beq +
+        jsr zaras
++       jsr hunyor
+        jsr felirat
+        lda szk
+        sta N+c_szk
+-       lda qkesz
+        bne -
+        jsr nt_at
+        jmp fo
+nt_at   ldx #17                 ; 5 x 18 bytes
+-       !for i, 0, 4 {
+        lda N+i*18,x
+        sta Q+i*18,x
+        }
+        dex
+        bpl -
+        lda #1
+        sta qkesz
+        rts
+; at line 251: the next picture, if there is one and it is due
+nt_kep  dec hatod
+        bne +
+        lda #6
+        sta hatod
+        bne ++
++       inc jar
+++      lda jar
+        beq .ki
+        lda qkesz
+        beq .ki
+        dec qkesz
+        dec jar
+        ldx #17
+-       !for i, 0, 4 {
+        lda Q+i*18,x
+        sta C+i*18,x
+        }
+        dex
+        bpl -
+.ki     rts
+; the colors of the town, with the light of the nose in one go: rows 0-8 first
+nt_szin lda #40
+        sta .s
+        sta .e
+        lda fok
+        beq .m
+        lda #0
+        sta fok
+        ldy #0
+        lda fbl
+        bpl +
+        eor #$ff
+        tay
+        iny
+        cpy #FW
+        bcs .m
+        lda #0
++       cmp #40
+        bcs .m
+        sta .s
+        sty .k
+        clc
+        adc #FW
+        sec
+        sbc .k
+        cmp #40
+        bcc +
+        lda #40
++       sta .e
+.m      ldx oszl
+        ldy #0
+        lda .s
+        beq .m2
+        sta .v
+        jsr .sor
+.m2     ldx .s
+        cpx #40
+        beq .m4
+        ldy .k
+.m3     !for r, 0, FH-1 {
+        lda FKEP+r*FW,y
+        sta CR+r*40,x
+        }
+        iny
+        inx
+        cpx .e
+        bne .m3
+        cpx #40
+        beq .m4
+        txa
+        tay
+        clc
+        adc oszl
+        tax
+        lda #40
+        sta .v
+        jsr .sor
+.m4     ldx oszl
+        ldy #0
+-       !for r, FH, SOROK-1 {
+        lda RM+r*256,x
+        sta CR+r*40,y
+        }
+        inx
+        iny
+        cpy #40
+        bne -
+        rts
+.sor
+-       !for r, 0, FH-1 {
+        lda RM+r*256,x
+        sta CR+r*40,y
+        }
+        inx
+        iny
+        cpy .v
+        bne -
+        rts
+.s      !byte 0
+.e      !byte 0
+.k      !byte 0
+.v      !byte 0
+        } else {
 fo      lda jel
         beq fo
         cmp #2
@@ -40,9 +184,11 @@ fo      lda jel
 +       sta $0711
         }
         jmp fo
+        }
 
 ; --- a varos szinei: 40 oszlop x 15 sor egy menetben, a sugar elott
         !zone szin
+        !if NTSC = 0 {
 szinmas ldx oszl
         ldy #0
 -       !for r, 0, SOROK-1 {
@@ -55,6 +201,7 @@ szinmas ldx oszl
         beq *+5
         jmp -
         rts
+        }
 
 ; --- rejtett kepernyo: kepvaltas utan 0-1. kocka semmi, 2. bal fel, 3. jobb fel
         !zone hatso
@@ -312,6 +459,7 @@ feny    ldx fst
         jmp .o
         rts
 ; a kesz kep a szinmemoriaba, a kep ket szelen vagva
+        !if NTSC = 0 {
 fenyki  lda #0
         sta fst
         lda fok
@@ -342,6 +490,7 @@ fenyki  lda #0
         cpy #FW
         bne .m
 .kh     rts
+        }
 lt_l    !for i, 0, 5 { !byte <(LT+i*FW*FH) }
 lt_h    !for i, 0, 5 { !byte >(LT+i*FW*FH) }
 fst     !byte 3                 ; hol tart a szamolas
@@ -482,7 +631,7 @@ korbe   lda #0
         sec
         ror kk
         bne .t1
-.neg    adc #<480-1
+.neg    adc #<480+NTSC*8-1      ; NTSC: sprite positions wrap at 512, not 504
         jmp .m1
 .nagy
 .m1     sta N,x

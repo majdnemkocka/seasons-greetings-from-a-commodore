@@ -99,6 +99,18 @@ i_v     pha
         pha
         lda #$35
         sta $01
+        !if NTSC {              ; not the raster: the timer of the music
+        lda $d019
+        lsr
+        bcs +
+        lda $dc0d
+        cli
+        jsr music_play
+        sei
+        jmp vki
+vhatod  !byte 6                 ; every sixth frame (6) stands still: 50 steps a second
++
+        }
         lda #1
         sta $d019
 .iv     jmp i_also
@@ -125,6 +137,14 @@ i_also  lda #$0b                ; DEN=0 a 48. sorban: nincs rossz sor, a sprite-
         sta $d01d
         lda #$02
         sta $d018
+        !if NTSC {
+        dec vhatod
+        bne +
+        lda #6
+        sta vhatod
+        jmp .g5
++
+        }
         lda vgf                 ; a kamera emelkedik
         clc
         adc vseb
@@ -273,10 +293,19 @@ i_also  lda #$0b                ; DEN=0 a 48. sorban: nincs rossz sor, a sprite-
         sta $d012
         lda #1                  ; ha a 251. sort varva ertuk el, a jelzes ujra all
         sta $d019
+        !if NTSC {
+        lda vhatod
+        cmp #6
+        bne +
+        jmp vki
++       lda hz
+        bne .rz
+        } else {
         lda hz
         beq .hg
         jsr music_play
         jmp .rz
+        }
 .hg     jsr hang
 .rz     cli                     ; a rajzolas hosszu: a savvaltok kozben is jonnek
         jsr rajzol
@@ -567,12 +596,17 @@ cel_h   !byte $c4,$c4,$c4,$c4,$c5,$c5,$c5,$c5,$c6,$c6,$c6,$c6
 
 ; --- hatterhang: szel a szuron at, egyre kozelebbi csengok
         !zone hang
-hang_be ldx #$17
+hang_be !if NTSC {
+        lda #$7f                ; no more music
+        sta $dc0d
+        lda $dc0d
+        }
+        ldx #$17
         lda #0
 -       sta $d400,x
         dex
         bpl -
-        lda #$1c
+        lda #$1c-NTSC
         sta $d401
         lda #$b9
         sta $d405
@@ -583,9 +617,9 @@ hang_be ldx #$17
         sta $d417
         lda #$1f
         sta $d418
-        lda #$66
+        lda #$66-NTSC*4         ; the clock is 3.8 % faster
         sta $d408
-        lda #$f0
+        lda #$f0-NTSC*9
         sta $d40f
         lda #$05
         sta $d40d

@@ -5,6 +5,11 @@ zvkt    = $80
 zu      = $82                   ; harangutesig hatralevo
 zn      = $83
 zar_be  sei
+        !if NTSC {
+        lda #$7f                ; no more music
+        sta $dc0d
+        lda $dc0d
+        }
         ldx #$ff
         txs
         lda #$0b
@@ -95,6 +100,15 @@ z_irq   pha
         sta $01
         lda #1
         sta $d019
+        !if NTSC {              ; every sixth frame stands still: 50 steps a second
+        dec z_6
+        bne +
+        lda #6
+        sta z_6
+        jmp .ki
+z_6     !byte 6
++
+        }
         inc zvkt
         ldx #7
 .p      lda z_w,x               ; felulrol, egyenkent erkeznek
@@ -164,7 +178,11 @@ z_irq   pha
         tax
         pla
         rti
+        !if NTSC {              ; the clock is 3.8 % faster
+z_sid   !byte $7c,$1e,0,0,$14,$0c,$0c, $40,$09,0,0,$10,$0d,$0d, $88,$42,0,0,0,0,0, 0,0,0,$0f
+        } else {
 z_sid   !byte $a5,$1f,0,0,$14,$0c,$0c, $9a,$09,0,0,$10,$0d,$0d, $10,$45,0,0,0,0,0, 0,0,0,$0f
+        }
 z_y     !fill 8, 0
 z_w     !byte 1,50,10,35,60,22,75,42        ; ennyi kockaval kesobb indul
 z_yl    !fill 8, 0
