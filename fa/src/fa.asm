@@ -220,6 +220,16 @@ NMH     = $3a00
         sta $d01a
         lda #$ff
         sta $d019
+        !if NTSC {
+        lda #<20403
+        sta $dc06
+        lda #>20403
+        sta $dc07
+        lda #$82
+        sta $dc0d
+        lda #$11
+        sta $dc0f
+        }
         cli
         jmp fo
 
@@ -234,9 +244,21 @@ irq     pha
         pha
         lda #$35
         sta $01
+        !if NTSC {
+        lda $d019
+        lsr
+        bcc zeneirq
+        }
         lda #1
         sta $d019
         jmp (ivec)
+!if NTSC {                      ; the music by timer, every 20404 cycles: evenly, 50 times a second
+zeneirq lda $dc0d
+        cli
+        jsr music_play
+        sei
+        jmp irqv
+}
 irqv    pla
         sta $01
         pla
@@ -585,7 +607,7 @@ munka   lda szinbe
         and kt
         bne .nk
         jsr korok
-.nk     jsr music_play
+.nk     !if NTSC = 0 { jsr music_play }
         jsr halvany
         jsr gyujt
         ; --- utesre
@@ -1715,6 +1737,11 @@ fo      lda #0                  ; a szoba halvanyul, a fuzer alulrol felfele gyu
         tay
         dex
         bpl -
+        !if NTSC {
+        lda #$7f
+        sta $dc0d
+        lda $dc0d
+        }
         jmp $a000
         } else {
 -       jmp -
@@ -1932,6 +1959,7 @@ skala   !bin "build/skala.bin"
 KODVEG:
         !if * > ZENE { !error "a kod belelog a zenebe: ", * }
 * = ZENE
+        !if NTSC { ZSEI = 1 }
         !src "src/zene.asm"
         !src "build/zene_adat.asm"
         !if NTSC {

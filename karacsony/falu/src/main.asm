@@ -391,6 +391,26 @@ irq_row inc $01                 ; I/O be
 +
         lda #1
         sta $d019
+        !if NTSC {              ; the music: 5 calls in 6 frames, each 2 or 3 rows further down, so that they are 20 ms apart
+        txa
+        ldy hatod
+        cmp zsor-1,y
+        bne +
+        lda vegm
+        bne +
+        lda $01                 ; the next row may interrupt the music
+        pha
+        lda #$35
+        sta $01
+        cli                     ; stays so: the end of the music must not delay the next row
+        ldx #24                 ; then the next row does not come between the two halves of a pitch
+-       dex
+        bne -
+        jsr music_play
+        pla
+        sta $01
++
+        }
         pla
         tay
         pla
@@ -398,6 +418,7 @@ irq_row inc $01                 ; I/O be
         pla
         dec $01
         rti
+!if NTSC { zsor !byte 10,7,5,2,0,255 }
 ; A sprite-ok miatti ingadozas kiegyenlitese a CIA idozitovel (HIST: meres).
 !macro sync .base, .id {
         lda #.base
@@ -538,23 +559,12 @@ irq_bar inc $01
         sta irqjmp+2
         lda #1
         sta $d019
-        !if NTSC {              ; 50 pictures and 50 calls of the music in 60 frames
+        !if NTSC {              ; 50 pictures in 60 frames
         dec hatod
         bne +
         lda #6
         sta hatod
         jmp .hat
-+       lda vegm
-        bne +
-        lda $01                 ; the first row may interrupt the music
-        pha
-        lda #$35
-        sta $01
-        cli
-        jsr music_play
-        sei
-        pla
-        sta $01
 +
         } else {
         lda vegm

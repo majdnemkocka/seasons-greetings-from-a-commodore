@@ -183,17 +183,27 @@ music_play
         lda freq_lo,y
         clc
         adc tlo
+        !ifdef ZSEI {           ; ZSEI: other interrupts may come during the music, but not between the two halves of the pitch
+        php
+        sei
+        }
         sta $d400,x
         lda freq_hi,y
         adc thi
         sta $d401,x
+        !ifdef ZSEI { plp }
         jmp .imp
 .abs    and #127
         tay
+        !ifdef ZSEI {
+        php
+        sei
+        }
         lda freq_lo,y
         sta $d400,x
         lda freq_hi,y
         sta $d401,x
+        !ifdef ZSEI { plp }
 .imp    lda va,x
         and #32
         bne .le
