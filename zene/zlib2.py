@@ -93,7 +93,7 @@ class Dal:
         for q in sorted({i['b'] for i in ins}):
             a, l = BEND[q]; b = len(bl); bs[q] = b; bl += a; bx += [b + j + 1 for j in range(len(a) - 1)] + [b + l]
         def sor(q, d): d = [int(x) & 255 for x in d]; return q + '\n' + ''.join('        !byte ' + ','.join(map(str, d[i:i + 24])) + '\n' for i in range(0, len(d), 24))
-        fr = [min(65535, round(440 * 2 ** ((i - 57) / 12) * 16777216 / 985248)) for i in range(96)]
+        fr = [min(65535, round(440 * 2 ** ((i - 57) / 12) * 16777216 / (1022727 if os.environ.get('NTSC') == '1' else 985248))) for i in range(96)]
         t = f'UTEM = {s.N}\nUTESEK = {s.utes}\nTART = {TART}\n' + sor('freq_lo', [x & 255 for x in fr]) + sor('freq_hi', [x >> 8 for x in fr])
         t += sor('wt_wave', wv) + sor('wt_note', wn) + sor('wt_nx', wx) + sor('b_lo', bl) + sor('b_hi', [255 if x < 0 else 0 for x in bl]) + sor('b_nx', bx)
         t += sor('i_wt', st) + sor('i_bi', [bs[i['b']] for i in ins])

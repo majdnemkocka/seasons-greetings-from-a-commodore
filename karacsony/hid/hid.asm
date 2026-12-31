@@ -695,7 +695,11 @@ ultet   cpy #2
         adc #3
         sta fg_end,y
 .r2     rts
-.koz    ldx nn
+.koz    !if NTSC {
+        lda pyh
+        bne .r2
+        }
+        ldx nn
         cpx #NNEAR
         bcs .r2
         inc nn

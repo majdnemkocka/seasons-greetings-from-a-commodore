@@ -183,6 +183,18 @@ lights  lda frame
         lda #1
         sta l_per,x
 .draw   lda #BUDGET
+        !if NTSC {
+        ldx ready               ; late already: the colors wait
+        bne .rk
+        ldx hatod
+        cpx #1
+        beq +
+        ldx rowk
+        cpx #9
+        bcs .kev
+        bcc +
+.rk     rts
+        } else {
         ldx rowk
         cpx #5
         bcc .rk                 ; mar a kovetkezo kepnel tart a sugar
@@ -191,6 +203,7 @@ lights  lda frame
         cpx #9
         bcc .kev
 .rk     rts                     ; nagyon keson: a szinek ma varnak, az l_dirty megorzi oket
+        }
 +       ldx shpos               ; ha a setalo is mozog, kevesebb jut
         bmi ++
 .kev    lda #BUDGET-8
@@ -236,11 +249,27 @@ lights  lda frame
         cpx cend
         bcc .cl
         ldx lidx
+        !if NTSC {
+        lda ready
+        bne .rk
+        lda hatod               ; before the sixth frame, which has no new picture, there is time
+        cmp #1
+        beq .dn
+        lda rowk
+        cmp #10
+        bcs .rk
+        ldy hatod
+        cpy #6
+        bne .dn
+        cmp #5
+        bcs .rk
+        } else {
         lda rowk                ; sok feny mozog egyszerre: a tobbi a kovetkezo kockan jon
         cmp #10
         bcs .rk
         cmp #5
         bcc .rk
+        }
 .dn     dec lleft
         bne .dl
         stx lidx
@@ -335,7 +364,15 @@ egyjob  lda ready               ; mar a kovetkezo kocka megy: ma nem fer bele
         bne .aret
         lda rowk
         cmp joblim
+        !if NTSC {
+        bcc +
+        lda hatod
+        cmp #1
+        bne .aret
++
+        } else {
         bcs .aret
+        }
         ldy #NJOB               ; korbe haladva az elso esedekes
 .find   ldx jobi
         inx
@@ -351,7 +388,26 @@ egyjob  lda ready               ; mar a kovetkezo kocka megy: ma nem fer bele
 .aret   lda #1                  ; nincs tobb dolog, vagy keso van
         sta jobdb
         rts
-.due    lda j_per,x
+.due    !if NTSC {              ; a rising smoke or a half visible figure takes 130 lines: only next to the sixth frame, which has no new picture
+        lda hatod
+        cmp #1
+        beq ++
+        cmp #6
+        bne +
+        lda rowk
+        cmp #9
+        bcc ++
++       cpx #NSMK
+        bcs +
+        lda s_fr,x
+        bne .nf
+        beq ++
++       lda al_lvl,x
+        cmp #8
+        bcc .nf
+++
+        }
+        lda j_per,x
         sta j_tm,x
         inc j_cur,x
         lda j_cur,x
