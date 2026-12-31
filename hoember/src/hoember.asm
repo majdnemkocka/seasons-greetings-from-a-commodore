@@ -69,7 +69,23 @@ bpt     = $74                   ; also resz ket fele
 cpt     = $76
 veg     = $78
 mz      = $79
+!if NTSC {
+IVEC    = $7a                   ; the raster handler of the moment; $fffe points to nt_irq
+hatod   = $7c                   ; 6: the frame in which the movement stands still (50 steps a second)
+sbeat   = $7d                   ; beat and tick, counted by the main loop: one tick per step, whatever the timer does
+sbeatc  = $7e
+hojar   = $7f                   ; steps of the snow still to do
+all     = $80                   ; 1: a frame that stands still has begun
+NTI     = $0100                 ; nt_irq: the bottom of the stack page is free
+ZSEI    = 1
+} else {
+IVEC    = $fffe
+}
         !src "src/zene_nl.asm"
+!if NTSC = 0 {
+sbeat   = beat
+sbeatc  = beatc
+}
         !src "build/konst.asm"
 eli     = $84                   ; $84-$a1 eltolas-index, $a2-$bf keppont
 elp     = $a2
@@ -179,13 +195,14 @@ be      ldx #$ff
         sta ido
         sta ido+1
         lda #<irqa
-        sta $fffe
+        sta IVEC
         lda #>irqa
-        sta $ffff
+        sta IVEC+1
         lda #214
         sta $d012
         lda #2
         sta $dd00
+        !if NTSC { jsr nt_ora }
         lda #$18
         sta $d018
         sta $d016
@@ -202,9 +219,17 @@ be      ldx #$ff
 .csb    !byte 0,$06, 3,$06, 5,$18, 8,$3c, 11,$18, 16,$0c, 18,$c0, 21,$c0, 32,$06, 33,$01, 34,$80, 36,$03, 37,$c0, 39,$01, 40,$80, 44,$c0, 46,$01, 47,$e0, 50,$c0, 54,$60, 57,$60
 .cse
 .kp     !byte 1,2,0,3
-.z      !byte 0,$f0,0,0,$80,$00,$82, 0,70,$b4,$2f
+.z      !byte NTSC*$3a,$f0-NTSC*9,0,0,$80,$00,$82, 0,70,$b4,$2f
 rt      rti
 irq0    pha                     ; toltes alatt: gramofonsercegés
+        !if NTSC {
+        dec hatod
+        bpl +
+        lda #5
+        sta hatod
+        bne irq0v
++
+        }
         inc ido
         lda ido
         asl
@@ -227,7 +252,7 @@ irq0    pha                     ; toltes alatt: gramofonsercegés
         tay
         pla
         tax
-        lda #1
+irq0v   lda #1
         sta $d019
         pla
         rti
@@ -557,12 +582,64 @@ kezd    lda #0
         sta $d015
         lda #1
         sta aktiv
+        !if NTSC {
+        lda beat
+        sta sbeat
+        lda beatc
+        sta sbeatc
+        }
         lda #0
         sta jel
         rts
 
 ; ===================== fociklus =====================
         !zone fo
+        !if NTSC {
+; 50 steps in 60 frames. Most steps need more than a frame of 263 lines, so the snow (a quarter of the work) is done when
+; there is time; what is left over is made up in the sixth frame.
+fo      lda jel
+        beq .ho
+        lda $d011               ; a step must begin after the lights of the last picture (irq_vege), and early enough
+        bmi .lep                ; for the body to be ready before the beam gets there
+        lda $d012
+        cmp #10
+        bcc .lep
+        cmp #214
+        bcs .lep
+        cmp #185                ; not earlier, for the ball: irqa must see it before it moves
+        bcc .ho
+        lda IVEC
+        cmp #<irqa
+        beq .lep
+.ho     lsr all                 ; no step in this frame: but the lights have used the sprites of the hat
+        bcc +
+        jsr kalap
++       lda hojar
+        beq fo
+        ldx hatod               ; the next frame stands still: no hurry
+        dex
+        beq .hoe
+        lda $d011
+        bmi .hoe
+        lda $d012
+        cmp #HOK
+        bcc .hoe
+        cmp #195
+        bcc fo
+        lda jel
+        bne fo
+.hoe    lda kih                 ; the bottom of the body first, if it had to wait
+        beq +
+        dec kih
+        jsr also
+        jmp fo
++       dec hojar
+        jsr hoeses
+        jmp fo
+.lep    dec jel
+        jsr nt_ut
+HOK     = 140                   ; the snow may start until this line
+        } else {
 fo      lda jel
         beq fo
         cmp #2
@@ -570,12 +647,21 @@ fo      lda jel
         inc kih
 +       lda #0
         sta jel
+        }
         lda veg
         beq +
         jmp feherit
 +       jsr szamol
         ldx alak
         jsr BF
+        !if NTSC {
+        ldx $d012               ; late: the bottom of the body waits, so that the next step starts in time
+        cpx #ALK
+        bcs +
+        jsr also
+        !byte $2c
++       inc kih
+        } else {
         lda valt
         eor #1
         sta valt
@@ -583,6 +669,7 @@ fo      lda jel
         jsr .b
         jmp ++
 +       jsr .c
+        }
 ++      jsr felir               ; felirat, hoeses, vagy a hangnemvaltas fenyei
         jsr gyerek
         !if MERES {
@@ -597,6 +684,13 @@ fo      lda jel
 +       sta $0711
         }
         jmp fo
+!if NTSC {
+ALK     = 130
+also    lda valt
+        eor #1
+        sta valt
+        beq .c
+        }
 .b      jmp (bpt)
 .c      jmp (cpt)
 
@@ -605,11 +699,12 @@ szamol  jsr esemeny
         jsr gerinc
         jsr golyo
         jsr fenyek
+        !if NTSC { jsr kalap }
         jmp fejek
 
 ; --- utesenkenti esemenyek
         !zone es
-esemeny ldx beat
+esemeny ldx sbeat
         dex
         stx ut
         cpx utu
@@ -697,7 +792,7 @@ esemeny ldx beat
         lda #1
         sta gakt
         rts
-.nem    lda beatc               ; a kesleltetett nyolcad
+.nem    lda sbeatc               ; a kesleltetett nyolcad
         cmp #7
         beq .gz
         cmp #4                  ; hogolyok: 4 kockaval az utes elott indulnak, igy 44 kocka mulva pont utesre csapodnak be
@@ -727,6 +822,7 @@ esemeny ldx beat
 
 ; a fuzer szinei: utesenkent korbelep, ritkan fehren felvillan
         !zone szi
+!macro szinek {
 szinek  lda ut
         and #3
         tay
@@ -741,6 +837,8 @@ szinek  lda ut
         bpl -
         rts
 .c      !byte 10,7,13,14
+}
+        !if NTSC = 0 { +szinek }  ; NTSC: at $0400, there is no room here
 
 ; --- rugok. p += v, v += (cel-p)>>k, v -= v>>c
 !macro asr .n { !for i, 1, .n {
@@ -882,7 +980,12 @@ fenyek  lda ut                  ; a 24-31. utesben alulrol felfele gyullad ki
 
 ; --- kalap, arc, sal, karok helye
         !zone fej
-fejek   ldy xr
+        !if NTSC {
+kalap                           ; the hat by itself: needed in every frame
+        } else {
+fejek
+        }
+        ldy xr
         ldx alak
         lda y_kal,x
         sta t1
@@ -954,6 +1057,10 @@ fejek   ldy xr
         sta $d02b
         lda #%00111000
         sta $d01c
+        !if NTSC {
+        rts
+fejek
+        }
 ; arc es orr
         ldx HR+256-T_ARC,y
         lda arckt,x
@@ -1375,15 +1482,15 @@ feherit lda #0
         sta $d020
         jmp $4000
 ; a keret: feher sav a 107. sortol +-kny2 sorig, haromlepcsos szelekkel; irqk utan a kocka munkaja: a zene
-SAVV    = 181
+SAVV    = 181-NTSC*41           ; NTSC: the last line is 262
 kny2    !byte 8                 ; a felso szel 9 soros: ennyi hely kell az also elott
 savbe   sei
         lda #0
         sta $d015
 irqt_be lda #<irqt
-        sta $fffe
+        sta IVEC
         lda #>irqt
-        sta $ffff
+        sta IVEC+1
         lda #107
         sec
         sbc kny2
@@ -1419,7 +1526,8 @@ savszel sta .so+1               ; negy szin, haromsoronkent
 .fel    !byte 1,15,12,11
 .le     !byte 0,11,12,15
         !if >.fel != >(.le+3) { !error "a sav szinei laphataron" }
-irqt    pha
+irqt    !if NTSC { lda ia }
+        pha
         txa
         pha
         tya
@@ -1427,9 +1535,9 @@ irqt    pha
         lda #<.fel
         jsr savszel
         lda #<irqk
-        sta $fffe
+        sta IVEC
         lda #>irqk
-        sta $ffff
+        sta IVEC+1
         lda #107
         clc
         adc kny2
@@ -1441,7 +1549,8 @@ irqt    pha
         lda #1
         sta $d019
         bne .vi
-irqk    pha
+irqk    !if NTSC { lda ia }
+        pha
         txa
         pha
         tya
@@ -1451,13 +1560,19 @@ irqk    pha
         bcs +
         lda #<.le
         jsr savszel
+        !if NTSC {
+        jsr nt_lep
+        bcc *+7
+        jsr irqt_be
+        bne .vi
+        }
         lda kny2
         clc
         adc #4
         sta kny2
         cmp #SAVV
         bcs +
-        inc jel
+        !if NTSC = 0 { inc jel }
         jsr irqt_be
         jmp ++
 +       lda #1                  ; kesz: a keret vegig feher, mar csak a zene kell
@@ -1467,12 +1582,17 @@ irqk    pha
         sta $d012
         lda #$3b
         sta $d011
+        !if NTSC { inc jel }
+        !if NTSC = 0 {
         inc jel
 ++      inc ido
         bne *+4
         inc ido+1
         cli
         jsr music_play
+        }
+        !if NTSC {
+++      }
 .vi     pla
         tay
         pla
@@ -1566,6 +1686,13 @@ folt    sta .ve+1
 
 ; ===================== megszakitasok =====================
         !zone irq
+!if NTSC {
+MENTH   = 4
+!macro ment { stx ix            ; nt_irq has saved A
+        sty iy }
+!macro vissza { jmp nt_vi }
+} else {
+MENTH   = 6
 !macro ment { sta ia
         stx ix
         sty iy }
@@ -1573,8 +1700,17 @@ folt    sta .ve+1
         ldx ix
         lda ia
         rti }
+}
 ; 214. sor: zene, a kep teteje (pelyhek a test savja folott)
 irqa    +ment
+        !if NTSC {
+        lda aktiv               ; then irq_vege has counted the step already
+        bne .akt
+        jsr nt_lep
+        bcs +
+        jsr vihar
++       jmp .z
+        } else {
         inc jel
         inc ido
         bne *+4
@@ -1583,8 +1719,14 @@ irqa    +ment
         bne *+8
         jsr vihar
         jmp .z
-        ldx #4
+        }
+.akt    ldx #4
 .p      ldy .sp,x
+        !if NTSC {
+        lda hatod
+        cmp #6
+        beq +
+        }
         lda ido
         and .ses,x
         bne +
@@ -1642,15 +1784,17 @@ irqa    +ment
 +       stx $d001
         stx $d010
 ++      lda #<irqb
-        sta $fffe
+        sta IVEC
         lda #>irqb
-        sta $ffff
+        sta IVEC+1
         lda #91
         sta $d012
-.z      lda #1
+.z      !if NTSC { jmp irq_ack } else {
+        lda #1
         sta $d019
         jsr music_play
         +vissza
+        }
 t5      !byte 0
 .sp     !byte 1,2,5,6,7
 .ses    !byte 0,1,1,0,1
@@ -1676,23 +1820,26 @@ irqb    +ment
         cpy #NF
         bcs irq_vege
         lda #<par0
-        sta $fffe
+        sta IVEC
         lda #>par0
-        sta $ffff
+        sta IVEC+1
         lda (lyz),y
         sbc #ELO-1              ; C=0
         sta $d012
+        !if NTSC { jmp irq_ack } else {
         lda #1
         sta $d019
         +vissza
+        }
 irq_vege
+        !if NTSC { jsr nt_lep }
         lda #<irqa
-        sta $fffe
+        sta IVEC
         lda #>irqa
-        sta $ffff
+        sta IVEC+1
         lda #214
         sta $d012
-        lda #1
+irq_ack lda #1
         sta $d019
         +vissza
 ; fenyparok: a sprite-ok a felszabadulas sorrendjeben: 0 / 3,4 / 2,1 / 5,6 / 7,0 ...
@@ -1715,11 +1862,11 @@ irq_vege
         clc                     ; ha mar ott tart, egybol folytatja
         sbc $d012
         bcs .kesobb
-        jmp .kov+6
+        jmp .kov+MENTH
 .kesobb lda #<.kov
-        sta $fffe
+        sta IVEC
         lda #>.kov
-        sta $ffff
+        sta IVEC+1
         +vissza
 }
 !macro par .a, .b, .elso, .mc, .kov {
@@ -1805,9 +1952,9 @@ elotun  lda #1
         lda #150
         sta $d012
         lda #<irqf
-        sta $fffe
+        sta IVEC
         lda #>irqf
-        sta $ffff
+        sta IVEC+1
         lda #1
         sta $d019
         cli
@@ -1845,16 +1992,16 @@ elotun  lda #1
         beq *+5
         jmp .cik
 -       lda kny                 ; a keret is kesz
-        cmp #150
+        cmp #KNYV
         bcc -
         jsr vk
         sei
         lda #0
         sta $d020
         lda #<irqa
-        sta $fffe
+        sta IVEC
         lda #>irqa
-        sta $ffff
+        sta IVEC+1
         lda #$3b
         sta $d011
         lda #214
@@ -1975,9 +2122,11 @@ mutat   lda .lo,x
 ; a keret: fekete sav a kepernyo kozepetol (150. sor) +-kny sorig, negylepcsos szelekkel.
 ; irqf: a sav teteje, utana a zene (megszakithatoan); irqg: a sav alja, utana a pelyhek
 kny     !byte 0
+KNYV    = 150-NTSC*46           ; NTSC: the last line is 262
 .fel    !byte 0,11,12,15
 .le     !byte 1,15,12,11
-irqf    pha
+irqf    !if NTSC { lda ia }
+        pha
         txa
         pha
         tya
@@ -1999,13 +2148,18 @@ irqf    pha
         bpl *-7
         bmi -
 +       lda kny
-        cmp #150
+        cmp #KNYV
         bcs .f0
+        !if NTSC {
+        ldx hatod
+        dex
+        beq .f0
+        }
         adc #3
         sta kny
 .f0     lda kny
         beq .f1
-        cmp #150
+        cmp #KNYV
         bcs .f1                 ; kesz: a keret vegig fekete
         lda #150
         clc
@@ -2019,26 +2173,33 @@ irqf    pha
         lda #$bb
         sta $d011
         lda #<irqg
-        sta $fffe
+        sta IVEC
         lda #>irqg
-        sta $ffff
+        sta IVEC+1
         lda #1
         sta $d019
+        !if NTSC {
+        jsr nt_lep
+        jmp .ki
+        }
         inc jel
         inc ido
         bne *+4
         inc ido+1
+        !if NTSC = 0 {
         cli
         jsr music_play
+        }
         jmp .ki
-irqg    pha
+irqg    !if NTSC { lda ia }
+        pha
         txa
         pha
         tya
         pha
         lda kny
         beq .g0
-        cmp #150
+        cmp #KNYV
         bcs .g0
         ldx #3
         ldy $d012
@@ -2064,11 +2225,16 @@ irqg    pha
         lda #8
         sta $d012
         lda #<irqf
-        sta $fffe
+        sta IVEC
         lda #>irqf
-        sta $ffff
+        sta IVEC+1
         lda #1
         sta $d019
+        !if NTSC {
+        lda hatod
+        cmp #6
+        beq .ki
+        }
         jsr vihar
 .ki     pla
         tay
@@ -2076,6 +2242,88 @@ irqg    pha
         tax
         pla
         rti
+        !if NTSC {
+; interrupts come from the raster and from CIA 1 timer B: the music, 5 calls in 6 frames, evenly spaced
+FAZ     = 5                     ; where in the cycle of six frames the music starts: chosen so that it seldom meets the drawing
+nt_ora  lda $d012
+        cmp #100
+        bne nt_ora
+        lda #FAZ
+        sta hatod
+        ldx #nt_v-nt_k-1
+-       lda nt_k,x
+        sta NTI,x
+        dex
+        bpl -
+        stx hojar               ; (0 below)
+        lda #1
+        sta sbeat               ; for the first call in kezd
+        inc hojar
+        lda #<NTI
+        sta $fffe
+        lda #>NTI
+        sta $ffff
+        lda #<20513
+        sta $dc06
+        lda #>20513
+        sta $dc07
+        lda #$82
+        sta $dc0d
+        lda #$11
+        sta $dc0f
+        rts
+nt_k    !pseudopc NTI {
+nt_irq  sta ia
+        lda $d019
+        lsr
+        bcc +
+        jmp (IVEC)
++       lda ia
+        pha
+        txa
+        pha
+        tya
+        pha
+        lda $dc0d
+        cli
+        jsr music_play
+        pla
+        tay
+        pla
+        tax
+        pla
+        rti
+nt_vi   ldy iy
+        ldx ix
+        lda ia
+        rti
+nt_ut   dec sbeatc              ; the main loop's own count of the beat
+        bne +
+        lda #UTEM
+        sta sbeatc
+        lda sbeat
+        cmp #UTESEK
+        beq +
+        inc sbeat
++       rts
+nt_lep  dec hatod               ; 50 steps in 60 frames; C = 1: the sixth frame
+        bne +
+        lda #6
+        sta hatod
+        lda #1
+        sta all
+        sec
+        rts
++       inc jel
+        inc ido
+        bne *+4
+        inc ido+1
+        clc
+        rts
+        !if * > $0150 { !error "nt ", * }
+        }
+nt_v
+        }
 ; ---------- elokeszites a feher kep alatt
         !zone elo
 elo     lda #>BM                ; bitkep biztonsagba
@@ -2208,7 +2456,7 @@ kapcs   ldy ut
         beq +
         jsr kap_a
 +       jmp kap_b
-.fel    lda beatc
+.fel    lda sbeatc
         cmp #10
         bne .ho
         iny                     ; a nyolcadon a kovetkezo szinek, ket hellyel odebb
@@ -2223,9 +2471,13 @@ kapcs   ldy ut
         dex
         bpl -
         rts
-.ho     jmp hoeses
+.ho     !if NTSC {
+        inc hojar               ; the main loop does it
+        rts
+        } else { jmp hoeses }
 .c      !byte 1,7,13,10
         !src "build/kapcs.asm"
+        !if NTSC { +szinek }
 KAPVEG
         }
         !if KAPVEG > $0800 { !error "kapcs hosszu ", KAPVEG }

@@ -2,7 +2,7 @@
 """Deck the Halls (Nos Galan, walesi hagyomanyos, kozkincs), F-dur, electro swing. Negyed = 20 kocka, a nyolcadpar 13 + 7. 32 utem = 2560 kocka.
 0-3 regi gramofon; 4-7 hogolyozas (pizzicato, setalo basszus); 8-9 szunet: leeso kalap, ebredes; 10-25 tanc (AABA); 26-29 A G-durban; 30-31 zaras, hogolyo.
 Szolamok: 1 dallam; 2 akkordok es pergo; 3 labdob es basszus."""
-import math
+import os, math
 N = 20; SW = 13
 NOTE = {n: i for i, n in enumerate('C C# D D# E F F# G G# A A# B'.split())}
 def n(s): return NOTE[s[:-1]] + 12 * int(s[-1])
@@ -84,7 +84,7 @@ for b in range(UT + 1):
 def asm(q, d): d = [int(x) & 255 for x in d]; return q + '\n' + ''.join('        !byte ' + ','.join(map(str, d[i:i + 24])) + '\n' for i in range(0, len(d), 24))
 if __name__ == '__main__':
   with open('build/zene_adat.asm', 'w') as f:
-    fr = [min(65535, round(440 * 2 ** ((i - 57) / 12) * 16777216 / 985248)) for i in range(96)]
+    fr = [min(65535, round(440 * 2 ** ((i - 57) / 12) * 16777216 / (1022727 if os.environ.get("NTSC") == "1" else 985248))) for i in range(96)]
     f.write(asm('freq_lo', [x & 255 for x in fr]) + asm('freq_hi', [x >> 8 for x in fr]))
     wv, wn, st = [], [], []
     for i in INST.values():

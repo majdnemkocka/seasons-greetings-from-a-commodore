@@ -66,6 +66,11 @@ os      = $6a
 vegso   = $6b
 s3      = $6c
 utb     = $6d
+!if NTSC {
+IVEC    = $6e                   ; the raster handler of the moment; $fffe points to nt_irq
+hatod   = $70
+ZSEI    = 1
+} else { IVEC = $fffe }
         !src "src/zene_nl.asm"
 
 * = $0810
@@ -82,6 +87,10 @@ be      ldx #$ff
         bpl -
         jsr atvesz
         jsr zugas               ; orgonapont a harang utan, amig tolt
+        !if NTSC {
+        lda #6
+        sta hatod
+        }
         lda #<irq0
         sta $fffe
         lda #>irq0
@@ -116,9 +125,10 @@ be      ldx #$ff
         lda #RIP
         sta ri
         lda #<irq
-        sta $fffe
+        sta IVEC
         lda #>irq
-        sta $ffff
+        sta IVEC+1
+        !if NTSC { jsr nt_ora }
         lda #2
         sta $dd00
         lda #$18                ; kepernyo $4400, bitterkep $6000
@@ -230,8 +240,16 @@ zugas   ldx #$18
         dex
         bpl -
         rts
+        !if NTSC {
+.z      !byte $af,$05,0,8,$21,$db,$6c, $b8,$05,0,4,$41,$db,$5c, 0,0,0,0,0,0,0, 0,$08,$43,$1f
+        } else {
 .z      !byte $e6,$05,0,8,$21,$db,$6c, $f0,$05,0,4,$41,$db,$5c, 0,0,0,0,0,0,0, 0,$08,$43,$1f
+        }
 irq0    pha                     ; betoltes alatt: a pelyhek es az ido
+        !if NTSC {              ; every sixth frame stands still: 50 steps a second
+        jsr nt_6
+        bcs +
+        }
         txa
         pha
         tya
@@ -566,8 +584,11 @@ fo      lda jel
         cmp #2
         bcc +
         inc kih
-+       lda #0
++
+        !if NTSC { dec jel } else {
+        lda #0
         sta jel
+        }
         lda fh
         beq +
         jmp feherit
@@ -1160,6 +1181,56 @@ veg     ldx #26                 ; a zene vegehez igazitva
 ; ===================== megszakitas =====================
         !zone irq
 RIP     = 10
+!if NTSC {
+; interrupts come from the raster and from CIA 1 timer B: the music, 5 calls in 6 frames, evenly spaced
+nt_irq  pha
+        txa
+        pha
+        tya
+        pha
+        lda $d019
+        lsr
+        bcc +
+        lda #1
+        sta $d019
+        jmp (IVEC)
++       lda $01
+        pha
+        lda #$35
+        sta $01
+        lda $dc0d
+        cli
+        jsr music_play
+        sei
+        jmp irqki
+nt_ora  lda #<nt_irq
+        sta $fffe
+        lda #>nt_irq
+        sta $ffff
+        lda #<20513
+        sta $dc06
+        lda #>20513
+        sta $dc07
+        lda #$82
+        sta $dc0d
+        lda #$11
+        sta $dc0f
+        rts
+nt_6    dec hatod               ; C = 1: the sixth frame
+        bne +
+        lda #6
+        sta hatod
+        sec
+        rts
++       clc
+        rts
+irq     lda $01
+        pha
+        lda #$35
+        sta $01
+        jsr nt_6
+        bcs irqki
+} else {
 irq     pha
         txa
         pha
@@ -1171,6 +1242,7 @@ irq     pha
         pha
         lda #$35
         sta $01
+}
         inc jel
         inc ido
         bne *+4
@@ -1185,14 +1257,16 @@ irq     pha
         lda #8
         sta kny
         jsr irqt_be
-munka   jsr porszem
-        jsr music_play
+munka   !if NTSC { cli }
+        jsr porszem
+        !if NTSC = 0 { jsr music_play }
         lda ujhang              ; uj dallamhang?
 .uje    cmp #0
         beq +
         sta .uje+1
         inc hsz
-+       pla
++
+irqki   pla
         sta $01
         pla
         tay
@@ -1204,9 +1278,9 @@ munka   jsr porszem
 KNYFH   = 24
 kny     !byte 0
 irqt_be lda #<irqt
-        sta $fffe
+        sta IVEC
         lda #>irqt
-        sta $ffff
+        sta IVEC+1
         lda #150
         sec
         sbc kny
@@ -1233,18 +1307,20 @@ savszel sta .so+1               ; X = 3: negy szin, haromsoronkent
 .sv     rts
 .fel    !byte 1,15,12,11
 .le     !byte 0,11,12,15
-irqt    pha
+irqt    !if NTSC = 0 {
+        pha
         txa
         pha
         tya
         pha
+        }
         ldx #3
         lda #<.fel
         jsr savszel
         lda #<irqk
-        sta $fffe
+        sta IVEC
         lda #>irqk
-        sta $ffff
+        sta IVEC+1
         lda #150
         clc
         adc kny
@@ -1261,11 +1337,13 @@ irqt    pha
         tax
         pla
         rti
-irqk    pha
+irqk    !if NTSC = 0 {
+        pha
         txa
         pha
         tya
         pha
+        }
         ldx #3
         lda #<.le
         jsr savszel
@@ -1273,11 +1351,19 @@ irqk    pha
         pha
         lda #$35
         sta $01
+        !if NTSC {
+        jsr nt_6
+        bcc +
+        jsr irqt_be
+        lda #1
+        sta $d019
+        jmp irqki
++       }
         lda kny
         clc
         adc #3
         sta kny
-        cmp #138
+        cmp #138-NTSC*34        ; NTSC: the last line is 262
         bcs +
         jsr irqt_be
         lda #1
@@ -1287,9 +1373,9 @@ irqk    pha
         sta $d020
         sta $d019
         lda #<irq
-        sta $fffe
+        sta IVEC
         lda #>irq
-        sta $ffff
+        sta IVEC+1
         lda #$3b
         sta $d011
         lda #251
