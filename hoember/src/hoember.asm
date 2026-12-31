@@ -23,6 +23,7 @@ t3      = $0c
 t4      = $0d
 jel     = $0e
 kih     = $0f
+ujsz    = $0f                   ; NTSC: 1: new colors of the lights at the next step
 ido     = $10                   ; 16 bit
 xr      = $12                   ; hely a mult-gyuruben
 alak    = $13
@@ -75,7 +76,8 @@ hatod   = $7c                   ; 6: the frame in which the movement stands stil
 sbeat   = $7d                   ; beat and tick, counted by the main loop: one tick per step, whatever the timer does
 sbeatc  = $7e
 hojar   = $7f                   ; steps of the snow still to do
-all     = $80                   ; 1: a frame that stands still has begun
+elokesz = $83                   ; 1: the next step has been calculated already (elo_sz)
+all     = $80                   ; $40: a frame that stands still has begun, $80: and its last lights have been shown (irqa)
 NTI     = $0100                 ; nt_irq: the bottom of the stack page is free
 ZSEI    = 1
 } else {
@@ -548,11 +550,13 @@ epit    lda #>TBF               ; a forras felre: $e000
 
 ; ---------- a mozgas kezdete
         !zone kezd
-kezd    lda #0
+kezd    !if NTSC = 0 {          ; still 0 since be
+        lda #0
         sta sp
         sta sp+1
         sta qp
         sta szem
+        }
         lda #5
         sta qp+1
         lda #NF
@@ -595,8 +599,8 @@ kezd    lda #0
 ; ===================== fociklus =====================
         !zone fo
         !if NTSC {
-; 50 steps in 60 frames. Most steps need more than a frame of 263 lines, so the snow (a quarter of the work) is done when
-; there is time; what is left over is made up in the sixth frame.
+; 50 steps in 60 frames. A step with everything needs more than a frame of 263 lines. So the body always comes first and in time,
+; the snow is done in the sixth frame, which has no step, and before it.
 fo      lda jel
         beq .ho
         lda $d011               ; a step must begin after the lights of the last picture (irq_vege), and early enough
@@ -606,39 +610,38 @@ fo      lda jel
         bcc .lep
         cmp #214
         bcs .lep
-        cmp #185                ; not earlier, for the ball: irqa must see it before it moves
-        bcc .ho
         lda IVEC
         cmp #<irqa
         beq .lep
-.ho     lsr all                 ; no step in this frame: but the lights have used the sprites of the hat
-        bcc +
+.ho     bit all                 ; no step in this frame: but the lights have used the sprites of the hat
+        bpl +
+        asl all
         jsr kalap
-+       lda hojar
-        beq fo
-        ldx hatod               ; the next frame stands still: no hurry
++       ldx hatod               ; first hatod, then jel: irq_vege changes both
+        lda jel
+        bne fo
         dex
-        beq .hoe
-        lda $d011
-        bmi .hoe
+        beq .hoe                ; the next frame has no step (and needs the hat as it is now)
+        jsr elo_sz
+        ldx hatod
+        cpx #6
+        bne fo                  ; this one has a step to come
         lda $d012
         cmp #HOK
         bcc .hoe
         cmp #195
         bcc fo
-        lda jel
-        bne fo
-.hoe    lda kih                 ; the bottom of the body first, if it had to wait
-        beq +
-        dec kih
-        jsr also
-        jmp fo
-+       dec hojar
+.hoe    lda hojar
+        beq fo
+        dec hojar
         jsr hoeses
         jmp fo
 .lep    dec jel
-        jsr nt_ut
-HOK     = 140                   ; the snow may start until this line
+        lda #0
+        sta all
+        jsr elo_sz
+        dec elokesz
+HOK     = 130                   ; the snow may start until this line
         } else {
 fo      lda jel
         beq fo
@@ -651,16 +654,11 @@ fo      lda jel
         lda veg
         beq +
         jmp feherit
-+       jsr szamol
++       !if NTSC { jsr szamol2 } else { jsr szamol }
         ldx alak
         jsr BF
         !if NTSC {
-        ldx $d012               ; late: the bottom of the body waits, so that the next step starts in time
-        cpx #ALK
-        bcs +
         jsr also
-        !byte $2c
-+       inc kih
         } else {
         lda valt
         eor #1
@@ -685,8 +683,8 @@ fo      lda jel
         }
         jmp fo
 !if NTSC {
-ALK     = 130
-also    lda valt
+also    ldx alak                ; the drawing code needs the shape in X
+        lda valt
         eor #1
         sta valt
         beq .c
@@ -694,11 +692,38 @@ also    lda valt
 .b      jmp (bpt)
 .c      jmp (cpt)
 
-szamol  jsr esemeny
+        !if NTSC {
+; what a step calculates (dance, spine: 36 lines) does not show, so it is done as soon as the last step has been drawn
+elo_sz  lda elokesz
+        ora all
+        bne elo_ki
+        inc elokesz
+        jsr nt_ut
+elore   jsr esemeny
+        jsr fizika
+        jmp gerinc
+elo_ki  rts
+        }
+szamol  !if NTSC {
+        jsr elore
+szamol2 jsr lyz_be
+        } else {
+        jsr esemeny
         jsr fizika
         jsr gerinc
+        }
+        !if NTSC {
+        jsr fenyek
+        lda aktiv
+        beq +
+-       lda IVEC                ; until line 214 the last lights still use the sprites of the hat, and irqa must see
+        cmp #<irqa              ; the ball before it moves
+        beq -
++       jsr golyo
+        } else {
         jsr golyo
         jsr fenyek
+        }
         !if NTSC { jsr kalap }
         jmp fejek
 
@@ -754,8 +779,12 @@ esemeny ldx sbeat
         bne *+6
         lda #1
         sta szem
+        !if NTSC {
+        inc ujsz                ; the colors at the start of the step
+        } else {
         jsr szinek
         ldx ut
+        }
         cpx #124
         bne .ki
         lda #2
@@ -883,6 +912,19 @@ szinek  lda ut
         sta .p+1
 }
         !zone fiz
+!macro lyzk {
+        lsr                     ; LYP + alak*64
+        lsr
+        clc
+        adc #>LYP
+        sta lyz+1
+        lda alak
+        ror
+        ror
+        ror
+        and #$c0
+        sta lyz
+}
 fizika  +rugo sp, sv, stg, 0, 5, 4
         +rugo rp, rv, rtg, 0, 5, 3
         +rugo qp, qv, .ny, $80, 3, 3
@@ -909,17 +951,7 @@ fizika  +rugo sp, sv, stg, 0, 5, 4
         bcc *+4
         lda #15
         sta alak
-        lsr                     ; LYP + alak*64
-        lsr
-        clc
-        adc #>LYP
-        sta lyz+1
-        lda alak
-        ror
-        ror
-        ror
-        and #$c0
-        sta lyz
+        !if NTSC = 0 { +lyzk }     ; NTSC: at the start of the step, the lights of the last picture still need the old one
         rts
 .ny     !byte 5
 
@@ -1720,7 +1752,8 @@ irqa    +ment
         jsr vihar
         jmp .z
         }
-.akt    ldx #4
+.akt    !if NTSC { asl all }
+        ldx #4
 .p      ldy .sp,x
         !if NTSC {
         lda hatod
@@ -2244,7 +2277,7 @@ irqg    !if NTSC { lda ia }
         rti
         !if NTSC {
 ; interrupts come from the raster and from CIA 1 timer B: the music, 5 calls in 6 frames, evenly spaced
-FAZ     = 5                     ; where in the cycle of six frames the music starts: chosen so that it seldom meets the drawing
+FAZ     = 1                     ; where in the cycle of six frames the music starts: chosen so that it seldom meets the drawing
 nt_ora  lda $d012
         cmp #100
         bne nt_ora
@@ -2259,6 +2292,9 @@ nt_ora  lda $d012
         lda #1
         sta sbeat               ; for the first call in kezd
         inc hojar
+        inx
+        stx elokesz
+        stx ujsz
         lda #<NTI
         sta $fffe
         lda #>NTI
@@ -2310,7 +2346,7 @@ nt_lep  dec hatod               ; 50 steps in 60 frames; C = 1: the sixth frame
         bne +
         lda #6
         sta hatod
-        lda #1
+        lda #$40
         sta all
         sec
         rts
@@ -2320,7 +2356,14 @@ nt_lep  dec hatod               ; 50 steps in 60 frames; C = 1: the sixth frame
         inc ido+1
         clc
         rts
-        !if * > $0150 { !error "nt ", * }
+lyz_be  lda alak
+        +lyzk
+        lsr ujsz
+        bcc +
+        jmp szinek
++       rts
+NTVEG
+        !if * > $0170 { !error "nt ", * }
         }
 nt_v
         }
