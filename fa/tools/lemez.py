@@ -5,7 +5,7 @@ B = os.environ['BITFIRE']; K = os.environ['KARACSONY']; DALI = B + '/packer/dali
 rd = lambda f: open('build/' + f, 'rb').read()
 HELY = [0x4800, 0x6000, 0x6800, 0x7000, 0x7800, 0xa000, 0xa800, 0xb000, 0xb800, 0xc800, 0xe000, 0xe800, 0xf000, 0xf800, 0x5000, 0x5800]
 def fordit(lemez, kov, ki):
-    open('build/kapcsolok.inc', 'w').write(f'LEMEZ = {lemez}\nKOV = {kov}\nMERES = {int(os.environ.get('MERES', 0))}\nLASSU = {int(os.environ.get('LASSU', 0))}\nZENE = $2b30\n')
+    open('build/kapcsolok.inc', 'w').write(f'LEMEZ = {lemez}\nKOV = {kov}\nMERES = {int(os.environ.get("MERES", 0))}\nLASSU = {int(os.environ.get("LASSU", 0))}\nZENE = $2b30\n')
     subprocess.run(['acme', '-f', 'cbm', '-l', 'build/fa.lab', '-o', 'build/' + ki, 'src/fa.asm'], check=True)
     d = rd(ki); assert d[:2] == b'\x10\x08'; return d[2:]
 def mem(kod):

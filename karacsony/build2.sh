@@ -7,7 +7,7 @@ B=${BITFIRE:-$HOME/w/bitfire}; DALI=$B/packer/dali/dali; b=$PWD/build
   -DCONFIG_INSTALLER_ADDR=0x1000 -DCONFIG_LOADER_ONLY=0 -DCONFIG_NEXT_DOUBLE=0 -DCONFIG_MOTOR_ALWAYS_ON=0 -DCONFIG_CRT=0 -DCONFIG_DEBUG=0 \
   -DCONFIG_DEPACK_ONLY=0 -DCONFIG_GAPS=0 -o $b/lakoB.prg resident.asm )
 mkdir -p hid/build
-sed -n 's/^\s*\(link_load_next_comp\|link_decomp\|link_load_next_raw\|lz_src\)\s*= \(\$[0-9a-f]*\).*/\1 = \2/p' build/lakoB.lab > hid/build/lakoB.inc
+sed -nE 's/^[[:space:]]*(link_load_next_comp|link_decomp|link_load_next_raw|lz_src)[[:space:]]*= (\$[0-9a-f]*).*/\1 = \2/p' build/lakoB.lab > hid/build/lakoB.inc
 [ -n "$SKIP_NYITO" ] || ./nyito/build.sh
 if [ -d falu/build/art ]; then SKIP_ART=1 ./falu/build.sh; else ./falu/build.sh; fi
 ./zoom/build.sh

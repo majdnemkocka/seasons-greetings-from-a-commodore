@@ -5,7 +5,7 @@ cd "$(dirname "$0")"; mkdir -p build
 B=${BITFIRE:-$HOME/w/bitfire}; DALI=$B/packer/dali/dali; D64=$B/d64write/d64write
 python3 keret/dune.py; python3 keret/reteg.py; cp $B/loader/installer build/installer; cp $B/loader/loader_acme.inc build/lakoA.inc
 acme -f cbm -l build/keret.lab -o build/keret.prg keret/keret.asm
-sed -n 's/^\s*\(torol\|cimez2\)\s*= \(\$[0-9a-f]*\).*/\1 = \2/p' build/keret.lab > build/keret.inc
+sed -nE 's/^[[:space:]]*(torol|cimez2)[[:space:]]*= (\$[0-9a-f]*).*/\1 = \2/p' build/keret.lab > build/keret.inc
 acme -f cbm -o build/boot0.prg boot/boot.asm
 $DALI --sfx 0x0810 -o build/boot.prg build/boot0.prg >/dev/null
 [ -n "$CSAK_KERET" ] || ./build2.sh
