@@ -2,7 +2,7 @@
 """J. S. Bach: 13. invencio, a-moll (BWV 784), 1-13. utem, breakbeat feldolgozasban. A hangok az eredeti 1982-es demo adataibol kiolvasva (a ket szolam pontosan Bache).
 Tizenhatod = 6 kocka, nyolcad = 1 "utes" (beat) = 12 kocka, utem = 96 kocka.
 Szolamok: 1 felso szolam; 2 visszhang, majd akkordfutamok; 3 also szolam es dob egyutt (ezt mutatja a szkop)."""
-import math
+import math, os
 S = 6; UTEM = 12
 NOTE = {n: i for i, n in enumerate('C C# D D# E F F# G G# A A# B'.split())}
 def n(s): return NOTE[s[:-1]] + 12 * int(s[-1])
@@ -142,7 +142,7 @@ for b in range(UT - 48 + 1):                                 # a jatekos szamlal
 def asm(q, d): d = [int(x) & 255 for x in d]; return q + '\n' + ''.join('        !byte ' + ','.join(map(str, d[i:i + 24])) + '\n' for i in range(0, len(d), 24))
 if __name__ == '__main__':
   with open('build/zene_adat.asm', 'w') as f:
-    fr = [min(65535, round(440 * 2 ** ((i - 57) / 12) * 16777216 / 985248)) for i in range(96)]
+    fr = [min(65535, round(440 * 2 ** ((i - 57) / 12) * 16777216 / (1022727 if os.environ.get("NTSC", "0") != "0" else 985248))) for i in range(96)]
     f.write(asm('freq_lo', [x & 255 for x in fr]) + asm('freq_hi', [x >> 8 for x in fr])); wv, wn, st = [], [], []
     for i in INST.values():
         b = len(wv); st.append(b)

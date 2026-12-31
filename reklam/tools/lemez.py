@@ -7,9 +7,9 @@ def csomag(ki, a, b, *o):
 be = lambda f: open('build/' + f, 'rb').read()
 def cimke(q): return int(re.search(rf'^\s*{q}\s*= \$([0-9a-f]+)', open('build/re.lab').read(), re.M)[1], 16)
 def fordit(lemez, ki):
-    open('build/kapcsolok.inc', 'w').write(f'LEMEZ = {lemez}\nMERES = {int(e("MERES", 0))}\nLASSU = {int(e("LASSU", 0))}\n')
+    open('build/kapcsolok.inc', 'w').write(f'LEMEZ = {lemez}\nMERES = {int(e("MERES", 0))}\nLASSU = {int(e("LASSU", 0))}\nNTSC = {int(e("NTSC", 0))}\n')
     subprocess.run(['acme', '-f', 'cbm', '-l', 'build/re.lab', '-o', 'build/' + ki, 'src/reklam.asm'], check=True); d = be(ki); assert d[:2] == b'\x10\x08'
-    open('build/re_cim.inc', 'w').write(''.join(f'{q} = {cimke(q)}\n' for q in 'hely kl kh sprm cey fz ut beat p1 p2 t1 fi jel ido VFH'.split()) + f"CSUSZ = {cimke('csusz')}\nLAPSZ = 17\n")
+    open('build/re_cim.inc', 'w').write(''.join(f'{q} = {cimke(q)}\n' for q in 'hely kl kh sprm cey fz ut beat p1 p2 t1 fi jel ido VFH'.split()) + f"NTSC = {int(e('NTSC', 0))}\nCSUSZ = {cimke('csusz')}\nLAPSZ = 17\n")
     subprocess.run(['acme', '-f', 'cbm', '-o', 'build/vegfo.prg', 'src/vegfo.asm'], check=True); subprocess.run(['acme', '-f', 'cbm', '-o', 'build/gorg.prg', 'src/gorg.asm'], check=True)
     global r5; vf = be('vegfo.prg')[2:]; go = be('gorg.prg')[2:]; assert len(vf) <= cimke('VFH') and len(vf) <= 0x300 and len(go) <= 0x500; r5 = (vf.ljust(0x300, b'\0') + be('foly.bin')).ljust(0x700, b'\0') + be('cpm.bin') + go.ljust(0x500, b'\0'); print('vegfo', len(vf), 'gorg', len(go))
     return d[2:]

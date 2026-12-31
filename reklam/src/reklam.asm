@@ -103,6 +103,26 @@ pa_az   = $72
 pa_b    = $74
 pa_bz   = $74
         !src "src/zene_nl.asm"
+; NTSC: 263 lines of 65 cycles, 60 frames: the picture is set up in every frame, but only five of six count and move (nt_lep).
+; The music has its own timer: 5 calls in 6 frames, 20 ms apart. One entry for both interrupts, the raster handler is in IVEC.
+!if NTSC {
+IVEC    = $a4
+hatod   = $a6                   ; 5-0; 0: the frame that stands still
+!macro be_irq { }
+} else {
+IVEC    = $fffe
+!macro be_irq {
+        pha
+        txa
+        pha
+        tya
+        pha
+        lda $01
+        pha
+        lda #$35
+        sta $01
+}
+}
 ; tablak a $0600-$07ff-en
 V       = $0600
 hy      = V                     ; 40 oszlop: a ho teteje
@@ -228,10 +248,17 @@ be      ldx #$ff
         sta $fffa
         lda #>rt
         sta $fffb
-        lda #<irq0
+        !if NTSC {
+        lda #<nt_irq
         sta $fffe
-        lda #>irq0
+        lda #>nt_irq
         sta $ffff
+        sta hatod               ; (a larger value counts down first)
+        }
+        lda #<irq0
+        sta IVEC
+        lda #>irq0
+        sta IVEC+1
         lda #251
         sta $d012
         lda #1
@@ -284,30 +311,39 @@ csv_    ldx #7
         sta ido+1
         sta jel
         sta elo
-        lda #9                  ; az 5. sorban indulo kepbontas mar ne keshessen el a legelso holtvonalrol
+        lda #9+NTSC*9           ; az 5. sorban indulo kepbontas mar ne keshessen el a legelso holtvonalrol
         sta bh
         lda #<irqa
-        sta $fffe
+        sta IVEC
         lda #>irqa
-        sta $ffff
+        sta IVEC+1
         lda #251
         sta $d012
         lda #1
         sta $d019
+        !if NTSC {
+        lda #<20513
+        sta $dc06
+        lda #>20513
+        sta $dc07
+        lda #$82
+        sta $dc0d
+        lda #$11
+        sta $dc0f
+        ldx #$ff                ; timer A measures the main loop
+        stx $dc04
+        stx $dc05
+        }
         cli
         jmp fo
 
-irq0    pha
-        txa
-        pha
-        tya
-        pha
-        lda $01
-        pha
-        lda #$35
-        sta $01
+irq0    +be_irq
         lda #1
         sta $d019
+        !if NTSC {
+        jsr nt_lep
+        beq .ny
+        }
         inc ido
         bne *+4
         inc ido+1
@@ -354,6 +390,9 @@ irq0    pha
         lsr
         adc #8
         sta $d416
+        !if NTSC {
+.ny     jmp irqki
+        } else {
         pla
         sta $01
         pla
@@ -362,6 +401,7 @@ irq0    pha
         tax
         pla
         rti
+        }
 .g      !byte 26,40,22,46,31,58,36,24   ; gyorsulas
 .f      !byte 0,20,40,9,33,50,14,27
 .cs     !for i, 0, 63 { !byte int(20 + (i > 30) * (i < 58) * 130 * sin((i - 30) * 3.14159 / 28)) }
@@ -586,28 +626,30 @@ sin4    !for i, 0, 63 { !byte int(31.5 + 31.5 * sin(i * 3.14159265 / 128 ) + .5)
 
 ; ---------- megszakitas: 251. sor
         !zone irq
-irqa    pha
-        txa
-        pha
-        tya
-        pha
-        lda $01
-        pha
-        lda #$35
-        sta $01
+irqa    +be_irq
+        !if NTSC { jsr nt_lep }
         lda sprm
         beq .nincs
         cmp #2
         beq .ced
         bcc +
+        !if NTSC {
+        ldx hatod
+        beq .nincs
+        }
         jsr $a409               ; 3: a stablista nyolc pelyhe (src/gorg.asm)
         jmp .nincs
-+       lda buf                 ; pelyhek: uj tabla, elso ket csoport
++       !if NTSC {
+        lda hatod               ; standing still: the same table again
+        beq ++
+        }
+        lda buf                 ; pelyhek: uj tabla, elso ket csoport
         eor #32
         sta buf
         tax
         lda fazis
         sta fazk
+++      !if NTSC { ldx buf }
         lda #0
         sta gr
         jsr csA
@@ -627,9 +669,9 @@ irqa    pha
         adc #30+56-13
         sta $d012
         lda #<irqb
-        sta $fffe
+        sta IVEC
         lda #>irqb
-        sta $ffff
+        sta IVEC+1
         jmp .kov
 .ced    jsr cedki
 .nincs  ldx bf                  ; a ho csuszik: a keret is vele
@@ -658,12 +700,12 @@ irqa    pha
         bpl .vl
 .ve     lda #0
         sta csn
-        lda #5
+        lda #5+NTSC*9           ; NTSC: until line 12 it is still the lower border
         sta $d012
         lda #<irqc
-        sta $fffe
+        sta IVEC
         lda #>irqc
-        sta $ffff
+        sta IVEC+1
         bne .kov
 .k0     bne .kov
         inc bf
@@ -671,10 +713,16 @@ irqa    pha
         sta $d020
 .kov    lda #1
         sta $d019
+        !if NTSC {
+        lda hatod
+        bne +
+        jmp irqki
++       }
         inc ido
         bne *+4
         inc ido+1
         cli
+        !if NTSC = 0 {
         lda jel                 ; ha a foprogram nem ert ra, szamoljuk
         cmp elo
         beq +
@@ -682,19 +730,54 @@ irqa    pha
         cmp #255
         beq +
         inc kih
+        }
 +       inc jel
+        !if NTSC = 0 {
         lda beat
         cmp #UTESEK
         bcs +
         jsr music_play
+        }
 +       lda sprm
         cmp #1
         bne +
         jsr szam
 +       jmp irqki
 rt      rti
+        !if NTSC {
+nt_irq  pha
+        txa
+        pha
+        tya
+        pha
+        lda $01
+        pha
+        lda #$35
+        sta $01
+        lda $d019
+        lsr
+        bcc +
+        jmp (IVEC)
++       lda $dc0d
+        cli
+        lda beat
+        cmp #UTESEK
+        bcs +
+        jsr music_play
++       jmp irqki
+nt_lep  dec hatod               ; Z = 1: this frame stands still
+        bpl +
+        lda #5
+        sta hatod
++       lda hatod
+        rts
+        }
 .kf     !byte 1,15,12,11
+        !if NTSC {
+.ko     !byte 0,2,4,5,7,8,9,10  ; the picture ends sooner; after line 262 the count starts again 7 lower
+        } else {
 .ko     !byte 0,6,13,20,27,34,41,48
+        }
 irqki   pla
         sta $01
         pla
@@ -704,15 +787,7 @@ irqki   pla
         pla
         rti
 ; sprite-csoport a kep kozben
-irqb    pha
-        txa
-        pha
-        tya
-        pha
-        lda $01
-        pha
-        lda #$35
-        sta $01
+irqb    +be_irq
         lda gr
         asl
         asl
@@ -739,9 +814,9 @@ irqb    pha
 .veg    lda #251
         sta $d012
         lda #<irqa
-        sta $fffe
+        sta IVEC
         lda #>irqa
-        sta $ffff
+        sta IVEC+1
 .ki     lda #1
         sta $d019
         jmp irqki
@@ -749,16 +824,20 @@ gy0     !for i, 0, 7 { !byte 30 + i * 28 }
 csA     +csop 0
 csB     +csop 4
 ; a keret: a ho tetejenel feher, folotte par arnyek
-irqc    pha
+irqc    !if NTSC = 0 {
+        pha
         txa
         pha
+        }
         lda #1
         sta $d019
         ldx csn
         lda .ks,x
+        !if NTSC = 0 {
         ldx #6
 -       dex
         bne -
+        }
         sta $d020
         ldx csn
         inx
@@ -772,20 +851,24 @@ irqc    pha
         bcs .cv
         sta $d012
         stx csn
+        !if NTSC { jmp irqki } else {
         pla
         tax
         pla
         rti
+        }
 .cv     lda #251
         sta $d012
         lda #<irqa
-        sta $fffe
+        sta IVEC
         lda #>irqa
-        sta $ffff
+        sta IVEC+1
+        !if NTSC { jmp irqki } else {
         pla
         tax
         pla
         rti
+        }
 .ks     !byte 0,11,12,15,1
 .kt     !byte 0,0,2,5,10
 
@@ -1039,6 +1122,28 @@ CX      = 252
 
 ; ---------- fociklus
         !zone fo
+        !if NTSC {
+; On PAL a pass that needs more than a frame leaves out a step or two, and the effects are made for that. So measure the pass
+; (timer A) and count it as the 1, 2 or 3 steps it takes there; a pass that is late here is made up in the sixth frame.
+TH      = 77                    ; a PAL frame / 256
+fo      lda $dc05
+        eor #$ff
+        ldx #0
+        sec
+-       inx
+        sbc #TH
+        bcs -
+        stx dt
+        txa
+        adc elo                 ; C = 0
+        sta elo
+.w      lda #$11                ; starts again until the interrupt with the new step comes
+        sta $dc0e
+        lda jel
+        cmp elo
+        bmi .w
+        lda dt
+        } else {
 fo      lda jel
 -       cmp jel
         beq -
@@ -1046,13 +1151,16 @@ fo      lda jel
         sec
         sbc elo
         sta dt                  ; eltelt kockak
+        }
         clc
         adc fk
         bcc *+4
         lda #255
         sta fk
+        !if NTSC = 0 {
         lda jel
         sta elo
+        }
         ldx beat
         beq .nu
         dex
