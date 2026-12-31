@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Hatter-karakterek, ho-sprite-ok, palyatablak, idovonal."""
-import numpy as np, math
+import numpy as np, math, os
+NTSC = os.environ.get('NTSC', '0') != '0'
 # minden kepernyosor egy minta: 0-2 az egbolt 64x24 keppontos csempeje, 3-5 talaj
 # 3: a hotakaro teteje (16 karakter, 24-39), 4: tomor ho (a 40. karakter)
 ROWPAT = [0, 1, 2] * 7 + [0, 3, 4, 4]
 WRAP = 184                                          # a ho 368 keppont szelesen er korbe: a kep es ket oldalt egy-egy sprite
-PITCH, ROWS, TOP = 27, 10, 17
+PITCH, ROWS, TOP = 27, 10, 17                        # ROWS: rows in the tables (RING in the program)
+LATHATO = ROWS                                      # rows on the screen
+if NTSC: LATHATO, TOP = 9, 24                       # 263 lines: 10 x 27 would not fit in a frame
 def bytes_(a): b = a.reshape(a.shape[0], -1, 4); return (b[..., 0] << 6 | b[..., 1] << 4 | b[..., 2] << 2 | b[..., 3]).T.astype(np.uint8)   # [oszlop][sor]
 def sky(ph, blur=0):
     a = np.zeros((24, 32), int)                         # tavoli pelyhek, egyenletesen szorva
@@ -64,7 +67,7 @@ if __name__ == '__main__':
     st = lambda v: [round(v * 256 * s / 15) for s in range(16)]
     def rate(nm, v): r = st(v); tab(nm + 'l', [x & 255 for x in r]); tab(nm + 'h', [x >> 8 for x in r]); return 4 * sum(r[f] for f in fall[:fz])
     # a fagyas pillanataban a ket sprite-csoport egy vonalban all (egyetlen megszakitas-lanc eleg), a sodrodas pedig nulla
-    PF = 12
+    PF = 23 if NTSC else 12                             # NTSC: line 249 has to fall between two rows here too
     y0 = []
     for g, v in enumerate([1.45, .85]): d = rate(f'vy{g}', v); y0.append((PF * 256 - d) % (PITCH * 256))
     rate('vs', .55)
@@ -86,14 +89,17 @@ if __name__ == '__main__':
     ev = [(2.4, 'ev_cells'), (3.0, 'ev_app'), (8.7, 'ev_bury'), (25.4, 'ev_load'), (26.6, 'ev_stop'), (27.4, 'ev_van')]
     tab('ev_l', [at(t) & 255 for t, _ in ev] + [255]); tab('ev_h', [at(t) >> 8 for t, _ in ev] + [255])
     L += ['evj'] + [f'        !word {e}' for _, e in ev]
-    L += [f'TLEN = {n}', f'PITCH = {PITCH}', f'ROWS = {ROWS}', f'YTOP = {TOP}', f'WRAP = {WRAP}']
+    L += [f'TLEN = {n}', f'PITCH = {PITCH}', f'ROWS = {LATHATO}', f'RING = {ROWS}', f'YTOP = {TOP}', f'WRAP = {WRAP}']
+    assert all(TOP + PITCH * (LATHATO - 1) + (y >> 8) >= 250 for y in y0), y0     # at_ures: the last row starts in the border
     f = lambda i: f'frames+{380 * i}' if i < 43 else f'frames2+{380 * (i - 43)}' if i < 49 else 'front'
     L += ['frlo'] + [f'        !byte <({f(i)})' for i in range(50)] + ['frhi'] + [f'        !byte >({f(i)})' for i in range(50)]
     c = [(p * 384 + j * 48) for p in range(4) for j in range(8)]
     L += ['sklo'] + [f'        !byte <(sky+{x})' for x in c] + ['skhi'] + [f'        !byte >(sky+{x})' for x in c]
     open('build/tables.asm', 'w').write('\n'.join(L) + '\n'); print(n, fz, y0)
     # atkotes a toltokeptol (src/atkot.asm): visszaszamolva, hogy az AT_N. kockan epp a nyito kezdoallapota jojjon ki
-    AT_N, V = 455, [round(1.45 * 256), round(.85 * 256)]; A = [f'AT_N = {AT_N}', 'AT_T2 = 180']
+    AT_N, V = 455, [round(1.45 * 256), round(.85 * 256)]; T2 = 180
+    if NTSC: AT_N, T2, V = 546, 216, [round(1.45 * 256 * 5 / 6), round(.85 * 256 * 5 / 6)]      # this part moves in all 60 frames
+    A = [f'AT_N = {AT_N}', f'AT_T2 = {T2}']
     for g in 0, 1:
         z = (y0[g] - (AT_N - 1) * V[g]) % (PITCH * 256); A += [f'AT_PH{g} = {z}', f'AT_V{g} = {V[g]}', f'AT_RO{g} = {(z + (AT_N - 1) * V[g]) // (PITCH * 256) % ROWS}']
     b = lambda v: '        !byte ' + ','.join(map(str, v))

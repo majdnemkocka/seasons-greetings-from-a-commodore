@@ -1,5 +1,6 @@
 ; Inditoprogram: kiirja az eredeti feliratot, feltelepiti a betoltot, es elinditja a havazo toltokepet.
         !cpu 6510
+        !src "build/gep.asm"
         !src "build/lakoA.inc"
         !src "build/keret.inc"
         * = $0810
@@ -100,7 +101,7 @@ tx2     !text "          please wait a minute          "
 ; CIA1 A: 63 ciklusos, a raszterhez zart idozito; a falu hasznalja. Vegig jar.
 ido     lda #0
         sta $d011
-        lda #62
+        !if NTSC { lda #64 } else { lda #62 }
         sta $dc04
         lda #0
         sta $dc05
@@ -118,6 +119,7 @@ ido     lda #0
         bne --
         nop
         nop
+        !if NTSC { nop }        ; 66 cycles on lines of 65
         iny                     ; 2
         cpy $d012               ; 4
         beq -                   ; 3 -> osszesen 64

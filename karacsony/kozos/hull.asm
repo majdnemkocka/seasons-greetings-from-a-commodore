@@ -254,7 +254,7 @@ swfr    !byte 0,37,11,50,23,5,44,30,20,57,33,8,48,28,2,61
 ; Egy sort leptunk lefele. Az uj, felso sorban a hoeses elejen egyre tobb, a vegen egyre kevesebb pehely van.
 wrap    dey
         bpl +
-        ldy #ROWS-1
+        ldy #RING-1
 +       lda ent,x
         cmp #40
         bcs +
@@ -277,7 +277,7 @@ wrap    dey
         beq +
         tya
         clc
-        adc #ROWS
+        adc #RING
         tay
 +       lda ritk,y
         ldy tmp

@@ -23,7 +23,12 @@ nextl   !word 0
 
 ; --- fociklus: egy menet = egy kepkocka --------------------------------------------------
 main    lda ready
+        !if NTSC {
+        cmp #VARO
+        bcs main
+        } else {
         bne main
+        }
         jsr framew
         lda nest
         beq main
@@ -55,8 +60,12 @@ framew  jsr timeline
         lda vegbe
         beq +
         jsr tunik
-+       lda #1
++       !if NTSC {
+        inc ready
+        } else {
+        lda #1
         sta ready
+        }
         rts
 ; a hotakaro es a posztamens racsos szorassal tunik el: 16 lepes, a behavazott embléma marad
 tunik   lda #9
@@ -872,9 +881,9 @@ colors  ; szinek: kek, a sorok piros szakasza kulon
 sethi   !byte $60,$68,$70,$78,$48
 setd018 !byte $08,$0a,$0c,$0e,$02
 
-        !src "../kozos/irq.asm"
         !src "../betolto/nyers.asm"
-        +nyers $c0
+        !src "../kozos/irq.asm"
+        !if NTSC = 0 { +nyers $c0 }
 ; --- a kezdeti beallitas vege; a kepernyot meg a toltokep tartja, a sajat keszlet uresen indul ---------------
 setup3
         ldx #192                ; a hotakaro
@@ -921,36 +930,28 @@ setup3
         dex
         bpl -
         jsr framew              ; az elso kocka pelyhei
+        !if NTSC { inc ntkr }   ; so that it is shown at once
         jmp atvet2
 ; atvetelkor: a 10. sor az also keretben van, amely a toltokepnel zarva volt: ott meg ne jelenjen meg semmi
 at_ures ldx #180
 -       lda #BL
-        sta x00+30+9,x
-        sta x00+30+9+240,x
+        sta x00+30+ROWS-1,x
+        sta x00+30+ROWS-1+240,x
         txa
         sbx #60                 ; X = X-60
         bcs -
         ldx #224
 -       lda #BL
-        sta bp+ROWS+9,x
+        sta bp+ROWS+ROWS-1,x
         txa
         sbx #32
         bcs -
         rts
-vicbe   ldx #$2e
--       lda vicr,x
-        cmp #$ee
-        beq +
-        sta $d000,x
-+       dex
-        bpl -
-        rts
-; a VIC regiszterei; $ee: nem nyulunk hozza
-vicr    !fill 16, 0
-        !byte 0, $93, <296, $ee, $ee, $ff, $18, 0, $02, 1, 1, $f0, 0, 0, $ee, $ee
-        !byte 0, 0, 11, 15, $ee, 0, 0, 1,1,1,15,15,12,15,12
-
+!if NTSC = 0 {
+        !src "src/vicbe.asm"
+}
         !src "../kozos/hang.asm"
+        !if NTSC { +nyers $c0 }         ; its loop has to stay within one page
         !src "build/tables.asm"
         !src "build/morph.asm"
 red     !bin "build/red.bin"
@@ -976,6 +977,8 @@ lowend
 !pseudopc $0700 {
 m_bury  !bin "build/m_bury.bin"
 frow    !fill 40, 0
+        !if NTSC { +nt_kovetkezo }
+        !if * > $0800 { !error "bury: ", * }
 }
         !if * > $4800 { !error "talaj" }
         * = $4900

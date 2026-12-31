@@ -44,7 +44,7 @@ at_aljb inc m1_t
         beq +
         lda m1_l
         cmp #8
-        bcs .k1
+        !if NTSC = 0 { bcs .k1 }
         bcc .k4                         ; 251-263: rogton, mert mire beallitanank, elmulna
 +       lda m1_l
         cmp #251
@@ -73,7 +73,7 @@ at_aljb inc m1_t
         adc #0
         cmp #1
         bcc +
-        cpx #40
+        !if NTSC { cpx #5 } else { cpx #40 }     ; the last line is 262
         bcc +
         lda m1_fel                      ; leert: ettol fogva egyszinu
         sta m1_al
@@ -98,9 +98,15 @@ at_ki   pla
         tax
         pla
 at_rti  rti
-at_k300 lda #<300
+at_k300 !if NTSC {
+        lda #13                 ; first blanked line; after the rows are computed (line 5), before the first event (the curtain rests at 16)
+        sta $d012
+        lda #$3b
+        } else {
+        lda #<300
         sta $d012
         lda #$bb
+        }
         sta $d011
         rts
 at_ka   pha                             ; fuggony az also keretben
@@ -224,7 +230,7 @@ m2_kocka
         pha
         dec m1_ro,x
         bpl +
-        lda #9
+        lda #RING-1
         sta m1_ro,x
 +       ldy m1_n,x
         bne +
@@ -232,15 +238,15 @@ m2_kocka
         clc
         adc g10,x
         bcs +
-        cmp #17+28
+        cmp #YTOP+28
         bcc .c
-+       cpy #10
++       cpy #ROWS
         bcs .c
         inc m1_n,x
 .c      pla
 .b      sta m1_phh,x
         clc
-        adc #17
+        adc #YTOP
         sta ny,x
         lda m1_ro,x
         sta ii,x
@@ -249,7 +255,7 @@ m2_kocka
         dex
         bpl .a
         lda m2_ov                       ; a regi ho a nyitoeig gyorsul
-        cmp #114
+        cmp #AT_V0-257
         bcs +
         adc #3
         sta m2_ov
@@ -455,4 +461,5 @@ m2_sor  lda ny,x
         sta $d027+s*2,x
         }
         jmp .ki
+        !if NTSC { !src "src/vicbe.asm" }      ; used once, then this place is cleared
         !if * > $4ff8-16 { !error "atkot motor 2: ", * }

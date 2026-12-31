@@ -2,6 +2,7 @@
 ; $c000 szinek  $c400 program es tablak  $e000 bitmap.  A betolto lakoresze $0200-n van ($02-$0c nulla lap).
 ; Belepes: jmp keret,  A = 0: kek kep felirattal,  A = 1: fekete kep felirat nelkul (ujrakezdeskor)
         !cpu 6510
+        !src "build/gep.asm"
         !src "build/lakoA.inc"
 N       = 12
 BM      = $e000
@@ -419,6 +420,13 @@ r_kep   inc r_t
         bne -
         ldx #$c0                ; a 6. es 7. mindig 255 folott; az 5. (240+ringas) sosem
         stx $d010
+        !if NTSC {              ; flakes drawn by the CPU rest every sixth frame: PAL speed, and the loader gets its time back
+        dec nt6
+        bpl +
+        lda #5
+        sta nt6
+        bne .kv
++       }
         lda fut
         cmp #1
         bne .kv
@@ -434,6 +442,9 @@ r_kep   inc r_t
         tay
         dec fogl
 .kv     jmp r_ki
+        !if NTSC {
+nt6     !byte 5
+        }
         !if * > $c800 { !error "toltokep 1: ", * }
         !fill $c800-*, 0
 !pseudopc $ff40 {

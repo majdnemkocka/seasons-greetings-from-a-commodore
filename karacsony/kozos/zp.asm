@@ -1,3 +1,34 @@
+        !src "../build/gep.asm"
+!if NTSC {
+KEPVEG  = 12            ; the raster line where the next frame is set up
+ntsz    = $be
+ntkr    = $bf
+ntt     = $ce
+; three snow buffers of 9 rows instead of two of 10, so that the program can work one frame ahead. ready: finished frames.
+VARO    = 2             ; at most this many wait to be shown
+ntq     = $011b         ; +buffer (0, 9, 18): Y of the two groups, rate; the free room behind bmsb
+!macro nt_kovetkezo {           ; A: buffer -> the next one
+nt_kov  clc
+        adc #ROWS
+        cmp #3*ROWS
+        bcc +
+        lda #0
++       rts
+}
+!macro nt_atvesz {              ; the next finished frame goes on the screen
+        lda rbuf
+        jsr nt_kov
+        sta rbuf
+        tax
+        lda ntq,x
+        sta yirq
+        lda ntq+1,x
+        sta yirq+1
+        lda ntq+2,x
+        sta astill
+        dec ready
+}
+}
 BLANK   = 64+63
 WIN     = 250           ; az ablak bal felso cellaja: 6. sor, 10. oszlop
 ; nulla lap

@@ -251,8 +251,12 @@ framew  lda veg
 +       jsr run
         jsr flakes
         jsr felirat
+        !if NTSC {
+        inc ready
+        } else {
         lda #1
         sta ready
+        }
 .r
 dust    rts
 
@@ -285,8 +289,11 @@ irq_end2 lda veg
         lda veg
         cmp #2
         beq .csak
-        lda ready
+        !if NTSC { jsr nt_lep } else { lda ready }
         beq .kes
+        !if NTSC {
+        +nt_atvesz
+        } else {
         lda rbuf
         eor #ROWS
         sta rbuf
@@ -296,6 +303,7 @@ irq_end2 lda veg
         sta yirq+1
         lda #0
         sta ready
+        }
         lda bankke
         cmp #2
         bne +
@@ -322,6 +330,10 @@ irq_end2 lda veg
         jsr evinit
         lda veg
         beq +
+        !if NTSC {
+        lda ready               ; the last frame is still waiting for its turn
+        bne ++
+        }
         inc veg                 ; 2: innentol nincs tobb kocka
         lda #0
         sta $d404
@@ -339,7 +351,16 @@ irq_end2 lda veg
         pla
         sta rbuf
         jmp ++
-+       jsr sound
++       !if NTSC {
+        lda ntt
+        beq +
+        jsr sound
++       lda ready
+        cmp #VARO
+        bcs .utem
+        } else {
+        jsr sound
+        }
         lda busy
         bne .utem
         inc work
@@ -392,6 +413,10 @@ fldind  lda emel
 +       ldx emi
         lda emtab,x
         sta fld
+        !if NTSC {
+        ldy ntt                 ; 50 steps a second
+        beq .fk
+        }
         cmp #51
         bne .emi
         dec takk                ; a helyen van: az also takaras 3 kockankent egy sorral lejjebb nyilik
@@ -404,23 +429,24 @@ fldind  lda emel
         beq .kesz
 +       dec emi
 .emi    inc emi
-        lda #1
+.fk     lda #1
         sta kepvan
         lda #$27                ; amig az elso NMI meg nem jon
         sta ysc
         ora #$18
         sta $d011
-        lda #<3780              ; 297. sor + 60 -> 45. sor
+        !if NTSC { SOR45 = (45-KEPVEG-1)*65 : OTSOR = 5*65-1 } else { SOR45 = 3780 : OTSOR = 314 }
+        lda #<SOR45              ; 297. sor + 60 -> 45. sor
         sta $dd04
-        lda #>3780
+        lda #>SOR45
         sta $dd05
         lda #$81
         sta $dd0d
         lda #$11
         sta $dd0e
-        lda #<314
+        lda #<OTSOR
         sta $dd04
-        lda #>314
+        lda #>OTSOR
         sta $dd05
         rts
 .kesz   inc emel
@@ -476,11 +502,19 @@ nmi_fld pha
         ror
         ror
         and #$c0
+        !if NTSC {              ; 64X + X
+        clc
+.n      adc #0
+        sta $dd04
+.h      lda #0
+        adc #0
+        } else {
         sec
 .n      sbc #0
         sta $dd04
 .h      lda #0
         sbc #0
+        }
         sta $dd05
         lda #<nmi_tak
         sta $fffa
@@ -523,8 +557,10 @@ nmi     rti
 
 ; --- a falu pelyhei onnan indulnak, ahol a mieink epp jarnak ------------------------------------
 ; meret szerint: nagy -> kozeli, kicsi -> tavoli (ha a hazteto folott van), a tobbi kozepso
-vetes   lda rbuf                ; a mar kesz, de meg nem lathato puffer
+vetes   !if NTSC { lda wbuf } else {
+        lda rbuf                ; a mar kesz, de meg nem lathato puffer
         eor #ROWS
+        }
         sta srbuf
         sta srb
         lda #0
@@ -737,5 +773,6 @@ ritk    !byte 1,1,1,1,0,1,1,1,0,1, 3,2,3,2,2,3,2,3,1,3   ; ugyanez az emelkedes 
         !src "../kozos/pehely.asm"
         !src "../kozos/irq.asm"
         !src "../kozos/hang.asm"
+        !if NTSC { +nt_kovetkezo }
         !src "build/hidtab.asm"
         !if * > $c000 { !error "atvezeto: ", * }

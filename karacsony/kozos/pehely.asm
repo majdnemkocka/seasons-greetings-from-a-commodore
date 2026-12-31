@@ -45,6 +45,25 @@
         dex
         cpx lim
 }
+!if NTSC {
+flakes  lda wbuf
+        jsr nt_kov
+        sta wbuf
+        clc
+        adc #ROWS-1
+        sta ptop
+        ldx wbuf
+        lda ph+1
+        sta ntq,x
+        !if HID { sta ynew }
+        lda ph+3
+        sta ntq+1,x
+        !if HID { sta ynew+1 }
+        lda rate
+        sta ntq+2,x
+        dex
+        stx lim
+} else {
 flakes  lda rbuf
         eor #ROWS
         sta wbuf
@@ -63,8 +82,14 @@ flakes  lda rbuf
         bne +
         inx
 +       stx rate2
+}
+        !if NTSC {              ; the tables repeat after 10 rows, the buffers follow each other after 9
+        ldx ptop
+        lda #ROWS-1
+        } else {
         lda ptop
         tax
+        }
         clc
         adc roff
         tay
@@ -77,8 +102,13 @@ flakes  lda rbuf
 .n1     +near 1
         beq .f
         jmp .n0
-.f      lda ptop
+.f      !if NTSC {              ; the tables repeat after 10 rows, the buffers follow each other after 9
+        ldx ptop
+        lda #ROWS-1
+        } else {
+        lda ptop
         tax
+        }
         clc
         adc roff+1
         tay
