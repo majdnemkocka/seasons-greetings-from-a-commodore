@@ -2,6 +2,7 @@
 ; A dal utan sotet a falu, csak a ho esik. A macskas ablakban felgyullad a feny, a macska kiugrik, a falu
 ; feketebe merul, a kamera pedig az ablakon at a szobaba repul. Kozben a fociklus tolti a rakozelites kockait.
         !cpu 6510
+        !src "../build/gep.asm"
         !src "../hid/build/lakoB.inc"
         !src "build/falu.inc"           ; a falu cimkei
         !src "build/meret.inc"          ; NZ: a rakozelites kockai
@@ -108,9 +109,11 @@ akkord  lda #$77
         lda #7                  ; halk: a fa innen erosodik tovabb
         sta hcel
         rts
-szol    !word 2973, $0700       ; F3
+szol    !if NTSC { !word 2864 } else { !word 2973 }
+        !word $0700             ; F3
         !byte $41, $dc, $6a      ; lassu belepes: 3 es 5 mp
-        !word 4460, $0500       ; C4
+        !if NTSC { !word 4297 } else { !word 4460 }
+        !word $0500             ; C4
         !byte $41, $ec, $5a
 
 ; --- fociklus ($01=$35) -----------------------------------------------------------------------------
@@ -279,6 +282,14 @@ irqz    pha
         pha
         lda #1
         sta $d019
+        !if NTSC {              ; 50 steps in 60 frames
+        dec hatod
+        bne +
+        lda #6
+        sta hatod
+        jmp .k
++
+        }
         inc kt
         inc regi
         lda kesz
@@ -416,6 +427,7 @@ irqz    pha
         pla
         rti
 mszb    !byte 0
+!if NTSC { hatod !byte 6 }
 fazis   !fill 8, 0
 mod     !fill 8, 0              ; 0 esik, 1 repul, 2 nincs tobbe
 varj    !byte 1,40,14,66,27,54,6,80

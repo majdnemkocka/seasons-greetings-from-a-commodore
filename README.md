@@ -79,6 +79,18 @@ BITFIRE=$PWD/bitfire ./build.sh
 
 The result is `ki/karacsony-teljes.d64`, byte for byte the same as the released disk image. After changing one part, `./ujra.sh hoember` rebuilds only that part and the disk.
 
+If the character ROM is somewhere else (on a Mac, for example), set `CHARGEN` to its path.
+
+### NTSC version
+
+```sh
+NTSC=1 BITFIRE=$PWD/bitfire ./build.sh
+```
+
+This makes `ki/karacsony-teljes-ntsc.d64`, a separate disk for NTSC machines with 263 lines of 65 cycles. The PAL disk does not change. Set `NTSC=1` for `ujra.sh` too, and run a full `build.sh` when you change from one version to the other.
+
+In the assembly sources, look for `NTSC`; the scripts that make tables read the same variable. The picture makes 50 steps in 60 frames and the music is called 50 times a second, so speed and length stay close to PAL.
+
 ## Where things are
 
 | Folder | Part |

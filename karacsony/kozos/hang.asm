@@ -164,7 +164,12 @@ sound   lda orb
         sta $d408
         rts
 ; F5 A5 Bb5 C6 D6
+!if NTSC {                      ; the SID runs 3.8 % faster
+bfl     !byte <11461, <14441, <15299, <17173, <19276
+bfh     !byte >11461, >14441, >15299, >17173, >19276
+} else {
 bfl     !byte <11897, <14990, <15881, <17826, <20009
 bfh     !byte >11897, >14990, >15881, >17826, >20009
+}
 bdur    !byte 0,15,31,47
 bseq    !byte $01,$02,$01,$12,$21,$32,$41,$33,$01,$02,$01,$12,$21,$32,$41,$33,$ff   ; In dulci jubilo, 14. szazad

@@ -32,6 +32,7 @@ fo      ldx #1
         lda #0
         sta kesz
         sta kihagy
+        !if NTSC { jsr nt_ora }
         cli
         jsr lang                ; az elso langkep, mielott latszana
 .kor    lda kesz

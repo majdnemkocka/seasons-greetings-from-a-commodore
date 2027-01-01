@@ -166,9 +166,14 @@ music_play
 +
 .setf   ldy sidx
         lda flo
+        !ifdef ZSEI {           ; ZSEI: other interrupts may come during the music, but not between the two halves of the pitch
+        php
+        sei
+        }
         sta $d400,y
         lda fhi
         sta $d401,y
+        !ifdef ZSEI { plp }
         lda vpl,x               ; lassan nyilo impulzus
         ldy vi,x
         clc

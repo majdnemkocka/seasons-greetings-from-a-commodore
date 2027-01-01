@@ -135,9 +135,14 @@ zar     lda #0
         dex
         bpl -
         lda #<irqz
-        sta $fffe
+        sta IVEC
         lda #>irqz
-        sta $ffff
+        sta IVEC+1
+        !if NTSC {
+        lda #$7f                ; the music has ended
+        sta $dc0d
+        lda $dc0d
+        }
         lda #20
         sta $d012
         lda #0
@@ -291,17 +296,19 @@ zar     lda #0
 .pf     !byte 1,1,15,12,12,15,1,1
 .szl    !byte 104,96,88,72,56,40,24,16,8,8,8
 .szv
-.har    !byte 0,$40,0,8,$11,$0a,$0a
-.sid    !byte 0,60,0,8,$21,$0a,$29, 0,30,0,0,$81,$08,$06, 0,0,0,0,0,0,0, 0,60,$31,$1f
+.har    !byte NTSC*$a8,$40-NTSC*3,0,8,$11,$0a,$0a
+.sid    !byte NTSC*$cd,60-NTSC*3,0,8,$21,$0a,$29, NTSC*$e7,30-NTSC*2,0,0,$81,$08,$06, 0,0,0,0,0,0,0, 0,60,$31,$1f
 dk      !byte 0,15,9,14,6,11,0,10,9,0,2,0,11,5,6,12
 ; harom megszakitas kockankent: fekete (ervenytelen mod), ablak, fekete
-irqz    pha
+irqz    !if NTSC = 0 {
+        pha
         txa
         pha
         lda $01
         pha
         lda #$35
         sta $01
+        }
         ldx zi
         beq .z0
         dex
@@ -331,6 +338,10 @@ irqz    pha
 .z0     lda #$7b
         sta $d011
         inc zi
+        !if NTSC {
+        jsr nt_lep
+        beq +
+        }
         inc ido
         ldx zf
         cpx #ZN
@@ -351,7 +362,11 @@ irqz    pha
         sta $d404
         lda #$80
         sta $d40b
-+       lda zh
++       !if NTSC {
+        lda hatod
+        beq .zk
+        }
+        lda zh
         beq .zk
         inc zh                  ; hullo pehely: fel keppont/kocka, szelesen ringva, lassan forogva
         bne +
@@ -380,12 +395,14 @@ irqz    pha
         sta $d404
 .zk     lda #1
         sta $d019
+        !if NTSC { jmp irqki } else {
         pla
         sta $01
         pla
         tax
         pla
         rti
+        }
         !src "build/zaro.inc"
 .nk     !byte S_PEHELY+0, S_PEHELY+4, S_PEHELY+8
 .ring   !for i, 0, 63 { !byte 177 + int(22.5 + 22 * sin(i * 3.14159265 / 32)) - 22 }

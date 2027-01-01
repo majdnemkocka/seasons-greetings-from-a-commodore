@@ -5,6 +5,7 @@
         !cpu 6510
         !src "build/kapcsolok.inc"
         !if LEMEZ { !src "build/lakoB.inc" }
+        !if NTSC { ZSEI = 1 }
         !src "src/zene_nl.asm"
         !src "build/gen.inc"
 ; --- nulla lap ($30-$59 zene, $c0-$ca betolto)
@@ -59,6 +60,7 @@ inl     = $b2
 inv     = $b3
 ink     = $b4                   ; kiteres + 4
 t_ing   = $b5
+!if NTSC { IVEC = $b7 } else { IVEC = $fffe }
 
 SCR     = $4000
 CS1     = $4800
@@ -96,6 +98,34 @@ s_dol   !bin "build/sor_dol.bin"
         !bin "build/mezo.bin"
         !src "build/zene_adat.asm"
         !src "src/fk.asm"
+        !if NTSC {
+hatod   !byte 6                 ; every sixth frame (6) the movement stands still: 50 steps a second
+nt_irq  pha
+        txa
+        pha
+        tya
+        pha
+        lda $d019
+        lsr
+        bcc +
+        lda #1
+        sta $d019
+        jmp (IVEC)
++       lda $dc0d               ; not the raster but the music's timer, every 20404 cycles: evenly, 50 times a second
+        cli
+        jsr music_play
+        sei
+        jmp irqv
+nt_ora  lda #<20403
+        sta $dc06
+        lda #>20403
+        sta $dc07
+        lda #$82
+        sta $dc0d
+        lda #$11
+        sta $dc0f
+        rts
+        }
 Z1V:
         !if * > $a000 { !error "zene ", * }
         !src "src/veg.asm"
@@ -238,9 +268,15 @@ indul   sei
         lda #>nmi
         sta $fffb
         lda #<i_a
-        sta $fffe
+        sta IVEC
         lda #>i_a
+        sta IVEC+1
+        !if NTSC {
+        lda #<nt_irq
+        sta $fffe
+        lda #>nt_irq
         sta $ffff
+        }
         lda ut_x
         sta px
         lda ut_y
@@ -290,6 +326,9 @@ indul   sei
 
 ; ===================== megszakitasok =====================
 nmi     rti
+        !if NTSC {
+        !macro be { }           ; nt_irq has done this
+        } else {
         !macro be { pha
         txa
         pha
@@ -297,10 +336,11 @@ nmi     rti
         pha
         lda #1
         sta $d019 }
+        }
         !macro kov .c, .l { lda #<.c
-        sta $fffe
+        sta IVEC
         lda #>.c
-        sta $ffff
+        sta IVEC+1
         lda #.l
         sta $d012
         jmp irqv }
@@ -315,14 +355,25 @@ irqv    pla
         rti
 ; 230. sor: zene, majd a felso ov sprite-jai (a kep mar elhagyta oket)
 i_a     +be
+        !if NTSC {
+        dec hatod
+        bne .nt1
+        lda #6
+        sta hatod
+        lda uzem
+        bne .nt2
+        +kov i_a, 230
+.nt1
+        }
         inc kt
         lda uzem
         bne .szoba
         jsr pont                ; csak a fenypont es a szikrai
         jsr szikra
         +kov i_a, 230
-.szoba  jsr music_play
+.szoba  !if NTSC = 0 { jsr music_play }
         jsr inga
+.nt2
 -       lda $d011               ; a kep aljaig a felso ovet nem szabad bantani
         bmi +
         lda $d012
@@ -430,9 +481,9 @@ i_a     +be
         adc #106
         sta .bl
         lda #<i_b
-        sta $fffe
+        sta IVEC
         lda #>i_b
-        sta $ffff
+        sta IVEC+1
 .bl = *+1
         lda #0
         sta $d012
@@ -504,7 +555,13 @@ i_d     +be
         ldx #PSP+S_G1+3
         sta SCR+$3fe
         stx SCR+$3ff
+        !if NTSC {
+        lda hatod
+        cmp #6
+        beq +
+        }
         inc kesz                ; a lang savja elmult: johet a kovetkezo kocka
++
         +kov i_e, 178
 ; 178: az asztalon allo gomb, es a lang tukorkepe a lapon
 i_e     +be

@@ -9,7 +9,8 @@ hangero !byte HANG0           ; az atvezeto szele idaig halkul, innen erosodik a
 fokozat !byte 0
 hanyad  !byte 0                 ; hol tartunk a 250 cellas negyedekben
 savk    !byte 0                 ; az also szegely szinatmenete meddig er le: 0..5
-savt    !byte 6
+savt    !byte SAVT
+!if NTSC { SAVOK = 2 : SAVT = 15 } else { SAVOK = 5 : SAVT = 6 }      ; shades of the lower border
 FOKOK   = 4                     ; ennyi lepes alatt minden szin fekete
 
 ; az also szegely savjai fentrol lefele szinezodnek ki, a vegen visszafele tunnek el
@@ -24,7 +25,7 @@ szegely lda vegs
         lda #1                  ; a dalnak vege: a fociklus a zarokepet kezdi tolteni
         sta vegm
 +       lda savk
-        cmp #5
+        cmp #SAVOK
         beq .r
         dec savt
         bne .r
@@ -35,9 +36,9 @@ szegely lda vegs
         dec savt
         bne .r
         dec savk
-.ki     lda #6
+.ki     lda #SAVT
         sta savt
-        ldx #5                  ; 0. a kep alatti sav, utana a bar_col-ok
+        ldx #SAVOK                  ; 0. a kep alatti sav, utana a bar_col-ok
 .s      lda #0
         cpx savk
         bcs .be

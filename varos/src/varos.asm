@@ -37,7 +37,8 @@ c_x2 = 81
 c_l4b = 82
 c_l7 = 83
 c_hx = 84                       ; az eg finom vizszintes helye
-NHOSSZ = 85
+c_szk = 85                      ; NTSC: with this picture the colors move on by a column
+NHOSSZ = 85+NTSC
 ; --- memoria
 KA      = $4000                 ; ket varosi kepernyo, a sprite-mutatokkal
 KB      = $4400
@@ -52,6 +53,7 @@ EGH     = $b500
 TETO    = $bf00                 ; terkeposzloponkent a legfelso nem ures sor
 FKEP    = $be60                 ; az orrfeny kesz szinei, FW x FH
 LT      = $b000                 ; orrfeny szintjei, 6 erosseg
+Q       = $a000                 ; NTSC: the next picture, ready to be shown (the smoke is over by then)
 SOR0    = 10
 SOROK   = 15
 CR      = $d800+SOR0*40
@@ -111,6 +113,7 @@ par     = $6d
 csch    = $6e                   ; kovetkezo szabad egkarakter
 hb      = $6f                   ; szomszedos anyag
 ct      = $70                   ; 40 bajt: $70-$7f nem eleg -> lent
+        !if NTSC { ZSEI = 1 }
         !src "src/zene_nl.asm"
         !macro kov .h, .l {
         lda #<.h
@@ -654,6 +657,17 @@ atvesz  lda #0
         jsr music_init
         lda #14                 ; a tobbi jelenethez merve (LUFS)
         sta hangero
+        !if NTSC {
+        jsr nt_at
+        lda #<20513             ; exactly 5 calls of the music in 6 frames, like the pictures: the presents fall on the beat
+        sta $dc06
+        lda #>20513
+        sta $dc07
+        lda #$82
+        sta $dc0d
+        lda #$11
+        sta $dc0f
+        }
         lda #1
         sta $d01a
         sta $d019
@@ -667,6 +681,16 @@ irq     pha
         pha
         tya
         pha
+        !if NTSC {
+        lda $d019
+        lsr
+        bcs +
+        lda $dc0d               ; the timer: music
+        cli
+        jsr music_play
+        jmp irqki
++
+        }
         lda #1
         sta $d019
 irqv    jmp i0
@@ -677,7 +701,7 @@ irqki   pla
         pla
         rti
 ; 251: a kep alja. Az uj kocka adatainak ervenyesitese, szan-sprite-ok
-i0      lda #$9b
+i0      lda #$9b-NTSC*$80
         sta $d011
         lda #0
         sta $d01d
@@ -686,9 +710,13 @@ i0      lda #$9b
         lda #$06
         sta $d01c
         sta $d018
+        !if NTSC {
+        jsr nt_kep
+        } else {
         !for i, 0, NHOSSZ-1 {
         lda N+i
         sta C+i
+        }
         }
         lda C+c_hx
         sta $d016
@@ -708,6 +736,16 @@ i0      lda #$9b
         sta $d010
         lda C+c_se
         sta $d015
+        !if NTSC {
+        +kov i2, C+c_l2
+        lda C+c_szk
+        beq +
+        lda #0
+        sta C+c_szk
+        cli                     ; the colors before the beam reaches them
+        jsr nt_szin
++       jmp irqki
+        } else {
         inc jel
         +kovi i1, <295
         jmp irqki
@@ -719,6 +757,7 @@ i1      lda #$1b
         !if MERES { inc $0710 }
         jsr music_play
         jmp irqki
+        }
 ; a felso sprite-sor kozepen: y a kovetkezo sorhoz
 i2      !for i, 1, 7 {
         lda C+c_sy+i
@@ -855,8 +894,8 @@ i7      !for i, 0, 6 {
         !src "build/adat.asm"
 egmap   !bin "build/eg.map"
 egszin  !bin "build/eg.szin"
-N       !fill NHOSSZ, 0
-C       !fill NHOSSZ, 0
+N       !fill NHOSSZ+NTSC*4, 0
+C       !fill NHOSSZ+NTSC*4, 0
         !align 255, 0
 SKALF   !bin "build/skala.bin"
 F1VEG   !if * > $3c00 { !error "F1 hossz ", * }

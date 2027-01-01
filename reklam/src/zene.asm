@@ -165,10 +165,15 @@ music_play
         inc fhi
 +
 .setf   ldy sidx
+        !if NTSC {
+        php
+        sei
+        }
         lda flo
         sta $d400,y
         lda fhi
         sta $d401,y
+        !if NTSC { plp }
         lda vpl,x               ; lassan nyilo impulzus
         ldy vi,x
         clc

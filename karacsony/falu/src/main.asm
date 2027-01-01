@@ -6,6 +6,7 @@
 ; $8000: szinterkepek (A/B), $8800: ablakarnyek, fust-sprite-ok, kis animaciok.
 
 !cpu 6510
+!source "../build/gep.asm"
 !source "build/tables_const.asm"
 SCR_A   = $6000
 SCR_B   = $6400
@@ -106,7 +107,11 @@ FALU_be3 lda #0                 ; a B bank latszik
         sta $fffa
         lda #>nmi
         sta $fffb
+        !if NTSC {              ; the first row is already behind the beam (it is above the visible picture)
+        lda #ROW0+15
+        } else {
         lda #ROW0
+        }
         sta $d012
         lda #$3b
         sta $d011
@@ -143,13 +148,32 @@ main    lda vegm
         jmp vegprg
 +       lda ready
         beq main
+        !if NTSC {
+        lda flip                ; the last picture is not shown yet
+        bne main
+        }
         jsr kocka
         jmp main
 kocka   lda ready
+        !if NTSC {              ; ready: pictures owed. What is late is made up in the sixth frame.
+        beq ++
+        ldx vegm
+        bne +
+        cmp #3
+        bcc ++
+        inc lag
++       lda #1
+++      sec
+        sbc #1
+        bcs +
+        lda #0
++
+        } else {
         cmp #2
         bcc +
         inc lag                 ; kimaradt kep (csak ellenorzeshez)
 +       lda #0
+        }
         sta ready
 t_start inc frame
         lda bank
@@ -208,6 +232,7 @@ setupr
         sta $d01b
         sta $d01c
         jsr row0_setup
+        !if NTSC { sta rowk }
         lda #$ff
         sta $d015
         rts
@@ -297,7 +322,7 @@ row0_setup                      ; a kovetkezo kep 0. sora
         lda #ROW0
         jsr set_y
         lda #0
-        sta rowk
+        !if NTSC = 0 { sta rowk }
         rts
 set_y   sta $d001
         sta $d003
@@ -366,6 +391,26 @@ irq_row inc $01                 ; I/O be
 +
         lda #1
         sta $d019
+        !if NTSC {              ; the music: 5 calls in 6 frames, each 2 or 3 rows further down, so that they are 20 ms apart
+        txa
+        ldy hatod
+        cmp zsor-1,y
+        bne +
+        lda vegm
+        bne +
+        lda $01                 ; the next row may interrupt the music
+        pha
+        lda #$35
+        sta $01
+        cli                     ; stays so: the end of the music must not delay the next row
+        ldx #24                 ; then the next row does not come between the two halves of a pitch
+-       dex
+        bne -
+        jsr music_play
+        pla
+        sta $01
++
+        }
         pla
         tay
         pla
@@ -373,6 +418,7 @@ irq_row inc $01                 ; I/O be
         pla
         dec $01
         rti
+!if NTSC { zsor !byte 10,7,5,2,0,255 }
 ; A sprite-ok miatti ingadozas kiegyenlitese a CIA idozitovel (HIST: meres).
 !macro sync .base, .id {
         lda #.base
@@ -408,7 +454,7 @@ bgcol   lda #0                  ; a szegelyben a hatterszin a ho folytatasa
         bne -
         +sync SLIDE1, 1
         lda #$33                ; RSEL=0: a keret nem zarul le
-        ldx #$93                ; bitmap ki, a kovetkezo raszterszam 256 folotti: a szegelyben a $d021 latszik
+        ldx #$93-NTSC*$80       ; bitmap ki, a kovetkezo raszterszam 256 folotti: a szegelyben a $d021 latszik
         sta $d011
         ldy #WAIT1
 -       dey
@@ -416,6 +462,9 @@ bgcol   lda #0                  ; a szegelyben a hatterszin a ho folytatasa
         !if PAD1 >= 1 { nop }
         !if PAD1 >= 2 { nop }
         stx $d011
+        !if NTSC {              ; 263 lines: this row is the last one, the next is row 0
+        jsr row0_setup
+        } else {
         clc                     ; az utolso (12.) sor mutatoi es helye
         lda #PTR0+84
         !for .i, 0, 6 {
@@ -428,6 +477,7 @@ bgcol   lda #0                  ; a szegelyben a hatterszin a ho folytatasa
         sta SCR_A+$83ff
         lda #<(ROW0+252)
         jsr set_y
+        }
         lda #0
         sta bark
         lda bar_line            ; a szinatmenet savjait kulon megszakitasok valtjak
@@ -495,7 +545,12 @@ irq_bar inc $01
 +
         lda #D018_A
         sta $d018
+        !if NTSC {
+        lda #0
+        sta rowk
+        } else {
         jsr row0_setup
+        }
         lda #ROW0
         sta $d012
         lda #<irq_row
@@ -504,16 +559,27 @@ irq_bar inc $01
         sta irqjmp+2
         lda #1
         sta $d019
+        !if NTSC {              ; 50 pictures in 60 frames
+        dec hatod
+        bne +
+        lda #6
+        sta hatod
+        jmp .hat
++
+        } else {
         lda vegm
         bne +
         jsr music_play
-+       lda $dd04
++
+        }
+        lda $dd04
         sta rndb
         inc ready
         lda vegm
         beq +
         jsr beagy
 +
+.hat
         pla
         tay
         pla
@@ -560,6 +626,11 @@ irq_bar inc $01
         lda msk
         ora (p),y
         sta (p),y
+}
+; NTSC: the first 22 lines are always outside the visible picture, no need to draw there
+!macro fent .ki {
+        cpy #22
+        bcc .ki
 }
 far_new jsr rnd_x
         sta f_x,x
@@ -634,12 +705,13 @@ near_new
         lda #0
 .je     jsr $ffff
 .dl     ldy f_y,x
+        !if NTSC { +fent .fk }
         lda sway_far,y
         clc
         adc f_x,x
         sta tmp
         +plot 0, mask1, .er, .o
-        inx
+.fk     inx
         inx
         inx
 .cmp    cpx #0
@@ -656,12 +728,13 @@ near_new
         bcc +
         jsr mid_new
 +       ldy m_y,x
+        !if NTSC { +fent .mk }
         lda sway_mid,y
         clc
         adc m_x,x
         sta tmp
         +plot2 0, mask1, .er, .o, m_y
-        txa
+.mk     txa
         sec
         sbc #6
         tax
@@ -676,6 +749,11 @@ near_new
         clc
         adc n_spd,x
         sta n_y,x
+        !if NTSC {              ; the last row ends with picture line 251
+        cmp #252
+        bcc .low
+        jsr near_new
+        } else {
         bcc +
         inc n_yh,x
 +       lda n_yh,x
@@ -684,12 +762,15 @@ near_new
         cmp #15                 ; 271. sor: a kep alja
         bcc .high
         jsr near_new
+        }
 .low    ldy n_y,x
+        !if NTSC { +fent .nn }
         lda sway_near,y
         clc
         adc n_x,x
         sta tmp
         +plot2 0, mask2, .er, .o, n_y
+        !if NTSC = 0 {
         jmp .nn
 .high   ldy n_y,x
         lda sway_near,y
@@ -697,6 +778,7 @@ near_new
         adc n_x,x
         sta tmp
         +plot2 256, mask2, .er, .o, n_y
+        }
 .nn     txa
         sec
         sbc #6
@@ -738,6 +820,7 @@ suritt  ldy #3
 n_tol   !byte 0
 m_tol   !byte 0
 kapuk   !byte 16
+!if NTSC { hatod !byte 6 }
 
 !source "src/tricks.asm"
 !zone music

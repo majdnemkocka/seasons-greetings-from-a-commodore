@@ -10,7 +10,7 @@ N = 250                                     # 247 -> 51. sor, lassan indul es la
 y = [round(247 - 196 * (.5 - .5 * math.cos(math.pi * i / N))) for i in range(N)] + [51]
 o += 'emtab\n        !byte ' + ','.join(map(str, y)) + '\n'
 open('build/hidtab.asm', 'w').write(o)
-open('build/hidtab_const.asm', 'w').write(''.join(l + '\n' for l in t.split('\n') if re.match(r'(PITCH|ROWS|YTOP|WRAP) =', l)))
+open('build/hidtab_const.asm', 'w').write(''.join(l + '\n' for l in t.split('\n') if re.match(r'(PITCH|ROWS|RING|YTOP|WRAP) =', l)))
 def lab(f): return {m[1]: int(m[2], 16) for m in re.finditer(r'^\s*(\S+)\s*=\s*\$([0-9a-f]+)', open(f).read(), re.M)}
 f, n = lab('../falu/build/labels.txt'), lab('../nyito/build/labels.txt')
 c = ''.join(f'{k} = {f[k]}\n' for k in 'MAPS SCR_A SCR_B SNOW NFAR NMID NNEAR FGRP f_x f_y f_lim m_x m_y m_lim n_x n_y n_yh n_spd n_tol m_tol fg_end sway_far sway_mid sway_near skyline FALU_be0 FALU_be1 FALU_be2 FALU_be3'.split())

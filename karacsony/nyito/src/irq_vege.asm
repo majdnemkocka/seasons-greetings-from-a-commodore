@@ -26,7 +26,7 @@ irq_a   +enter
         +vec irq_ab
         jmp out
 irq_ab  +enter
-        lda #$93
+        lda #$93-$80*NTSC       ; the last row: line 263 on PAL, 253 on NTSC
         sta $d011
         lda evy
         sec
@@ -42,10 +42,13 @@ irq_end +enter
 +
         lda #$1b
         sta $d011
-        lda ready
+        !if NTSC { jsr nt_lep } else { lda ready }
         bne +
         jmp .late2
-+        lda rbuf
++       !if NTSC {
+        +nt_atvesz
+        } else {
+        lda rbuf
         eor #ROWS
         sta rbuf
         lda ynew
@@ -56,6 +59,7 @@ irq_end +enter
         sta astill
         lda #0
         sta ready
+        }
         lda flipreq
         beq +++
         lda #0
@@ -88,21 +92,32 @@ irq_end +enter
         jsr evinit
         jsr blast
         jmp .snd
-.late2  inc lag
+.late2  !if NTSC = 0 {
+        inc lag
         bne +++
         inc lag+1
+        }
 +++     jsr evinit
-.snd    jsr sound
-        lda nest
+.snd    !if NTSC {
+        lda ntt
         beq +
+        }
+        jsr sound
++       lda nest
+        beq +
+        !if NTSC {
+        lda ready
+        cmp #VARO
+        bcs +
+        }
         lda busy
         bne +
         inc work
 +
         lda #218
         sta blim
-        lda astill
-        beq +
+        lda astill              ; NTSC: the rate itself
+        !if NTSC { bne + } else { beq + }
         lda #ROWS-1
         sta evn
         lda evl

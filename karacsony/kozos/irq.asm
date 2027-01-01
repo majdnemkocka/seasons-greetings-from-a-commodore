@@ -70,6 +70,11 @@ pp1     !for s, 4, 7 {
 .s      lda evl+.g
         cmp blim
         bcs .b
+        !if NTSC {              ; past the last row; with YTOP = 24 this is 228..254, always below blim = 255
+        cmp #YTOP+18-30+(ROWS-1)*PITCH
+        bcc +
+        jmp evend
++       }
         sec
         sbc $d012
         clc
@@ -140,9 +145,15 @@ irq_b   +enter
         bne +
         jmp sch0
 +       jmp sch1
-evend   lda #<296
+evend   !if NTSC {
+        lda #KEPVEG             ; line 12 of the next frame, below the visible picture
+        sta $d012
+        +d11 $13
+        } else {
+        lda #<296
         sta $d012
         +d11 $93
+        }
         +vec irq_end
 out     !if HID = 0 { lsr $d019 }
         lda work                ; toltes kozben a kocka munkajat a megszakitas vegzi el
@@ -198,7 +209,7 @@ evinit  ldx #1
         ldx rbuf
         jsr putg0
         jsr putg1
-        lda #(ROWS-1)*2
+        lda #(ROWS-1)*2+NTSC    ; NTSC: never reaches 0, the scheduler ends the frame
         sta evn
         ldy #0
         lda evl+1
@@ -208,3 +219,28 @@ evinit  ldx #1
 +       sty evg
         rts
 
+!if NTSC {
+; 50 snow frames a second on a 60 Hz picture. Five frames of six bring one credit; a finished snow frame needs one to be
+; shown, so a late one can be caught up in the sixth. ntt: 1 in those five frames (sound, rise of the village).
+; Returns Z=0 if a new snow frame can be shown now.
+nt_lep  ldx #1
+        dec ntsz
+        bpl +
+        lda #5
+        sta ntsz
+        dex
++       stx ntt
+        txa
+        clc
+        adc ntkr
+        cmp #4
+        bcs +
+        sta ntkr
++       lda ready
+        beq +
+        lda ntkr
+        beq +
+        dec ntkr
+        lda ready
++       rts
+}

@@ -18,7 +18,12 @@ z_cso   = $84                   ; hocsomokent visszaterok
 z_hk    !src "src/hofal.asm"
 z_ho    !byte 16,22,1,29,15,3,10,23,30,15,24,6,0,13,26,17,11,24,4,8,28,0,13,18,24,1,10,16,4,21,0,11,3,16,22,1,26,11,7,15
         !fill $a300-*, 0
-z_be    ldx #7                  ; a porszemek helyerol indulnak, a leng nullarol
+z_be    !if NTSC {
+        lda #$7f                ; no more music
+        sta $dc0d
+        lda $dc0d
+        }
+        ldx #7                  ; a porszemek helyerol indulnak, a leng nullarol
 -       txa
         asl
         tay
@@ -163,6 +168,14 @@ z_irq   pha
         sta $01
         lda #1
         sta $d019
+        !if NTSC {              ; every sixth frame stands still: 50 steps a second
+        dec z_6
+        bne +
+        lda #6
+        sta z_6
+        jmp .kv
+z_6     !byte 6
++       }
         inc zvkt
         ldx #7
 .p      lda z_yl,x
@@ -226,7 +239,7 @@ z_irq   pha
 .ki     lda z_kesz
         beq *+5
         jsr $4200
-        pla
+.kv     pla
         sta $01
         pla
         tay
@@ -234,9 +247,14 @@ z_irq   pha
         tax
         pla
         rti
-z_sid   !byte 0,$20,0,0,$14,$0b,$0b, 0,0,0,0,0,0,0, $10,$2f,0,0,0,0,0, 0,0,0,$0f
+z_sid   !byte 0,$20-NTSC,0,0,$14,$0b,$0b, 0,0,0,0,0,0,0, $10+NTSC*$47,$2f-NTSC*2,0,0,0,0,0, 0,0,0,$0f
+        !if NTSC {              ; the clock is 3.8 % faster
+z_hl    !byte $19,$01,$80,$f8
+z_hh    !byte $2c,$43,$34,$4a
+        } else {
 z_hl    !byte $c6,$8c,$7f,$d1
 z_hh    !byte $2d,$45,$36,$4d
+        }
 z_y     !fill 8, 0
 z_bit   !byte 1,2,4,8,16,32,64,128
 z_yl    !fill 8, 0

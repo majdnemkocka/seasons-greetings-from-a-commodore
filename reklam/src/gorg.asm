@@ -201,7 +201,19 @@ lepes   lda hl_
         cmp #2
         bcs +
         rts
-+       lda jel
++       !if NTSC {
+-       lda $d012               ; start just behind the beam: then the copy, slower than the beam, never meets it
+        cmp #88
+        bcc -
+        cmp #125
+        bcs -
+        lda #$11                ; this wait is not work: the main loop's stopwatch starts again
+        sta $dc0e
+        lda l_                  ; C = 0. Always two steps on, so a late line is made up
+        adc #2
+        } else {
+        lda jel
+        }
         sta l_
         lda sub_
         beq *+5

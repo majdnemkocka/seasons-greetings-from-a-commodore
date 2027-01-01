@@ -220,6 +220,16 @@ NMH     = $3a00
         sta $d01a
         lda #$ff
         sta $d019
+        !if NTSC {
+        lda #<20403
+        sta $dc06
+        lda #>20403
+        sta $dc07
+        lda #$82
+        sta $dc0d
+        lda #$11
+        sta $dc0f
+        }
         cli
         jmp fo
 
@@ -234,9 +244,21 @@ irq     pha
         pha
         lda #$35
         sta $01
+        !if NTSC {
+        lda $d019
+        lsr
+        bcc zeneirq
+        }
         lda #1
         sta $d019
         jmp (ivec)
+!if NTSC {                      ; the music by timer, every 20404 cycles: evenly, 50 times a second
+zeneirq lda $dc0d
+        cli
+        jsr music_play
+        sei
+        jmp irqv
+}
 irqv    pla
         sta $01
         pla
@@ -247,6 +269,7 @@ irqv    pla
         rti
 
 i_kocka !if MERES { inc $0702 }
+        !if NTSC { jmp nt_kocka } else {
         lda fut                 ; kepvaltas elsokent: igy a ket iras a sorok kozti kioltasba esik
         bne +
         ldx u18
@@ -306,6 +329,7 @@ i_kocka !if MERES { inc $0702 }
         dec fut
         inc kt
         jmp irqv
+        }
 scl     !byte $c3,$83,$43
 
 i_csill !if MERES { inc $0703 }
@@ -583,7 +607,7 @@ munka   lda szinbe
         and kt
         bne .nk
         jsr korok
-.nk     jsr music_play
+.nk     !if NTSC = 0 { jsr music_play }
         jsr halvany
         jsr gyujt
         ; --- utesre
@@ -726,7 +750,14 @@ munka   lda szinbe
         lda kt
         and #2
         beq .pih
-+       jsr sorszint
++       !if NTSC {              ; the row colors of the spiral only when the spokes are not sorted (csavar)
+        lda felez
+        and kt
+        and #1
+        bne +
+        }
+        jsr sorszint
++
         lda uzem
         sta kuz
         bne +
@@ -1706,6 +1737,11 @@ fo      lda #0                  ; a szoba halvanyul, a fuzer alulrol felfele gyu
         tay
         dex
         bpl -
+        !if NTSC {
+        lda #$7f
+        sta $dc0d
+        lda $dc0d
+        }
         jmp $a000
         } else {
 -       jmp -
@@ -1923,8 +1959,96 @@ skala   !bin "build/skala.bin"
 KODVEG:
         !if * > ZENE { !error "a kod belelog a zenebe: ", * }
 * = ZENE
+        !if NTSC { ZSEI = 1 }
         !src "src/zene.asm"
         !src "build/zene_adat.asm"
+        !if NTSC {
+        !zone nt
+; 50 updates in 60 frames, called on line 236. A frame is 263 lines and the spiral needs up to 1.1 of it, so an update
+; may also end late: until line 36 of the next picture the result is still shown at once and the next update starts.
+; What does not fit is made up in the sixth frame, which has no update of its own.
+hatod   !byte 6
+jar     !byte 0                 ; updates owed
+kesz    !byte 1                 ; 1: an update is ready to be shown
+nt_kocka
+        lda #<i_csill
+        sta ivec
+        lda #>i_csill
+        sta ivec+1
+        lda #48
+        sta $d012
+        dec hatod
+        bne +
+        lda #6
+        sta hatod
+        bne ++
++       inc jar
+++      lda fut
+        beq .valt
+.ki     jmp irqv
+.valt   lda kesz
+        beq .uj
+        ldx u18
+        lda udd
+        stx $d018
+        sta $dd00
+        dec kesz
+        lda u16
+        sta $d016
+        lda faz
+        sta lfaz
+        ldy scrp+1
+        lda udd
+        ldx u18
+        cpx #$64
+        beq +
+        tax
+        ldy scl,x
++       sty scrp+1
+        lda hatso
+        sta elso
+        eor #56
+        sta hatso
+        lda kuz
+        sta luz
+        lda knf
+        sta mv
+        lda prio
+        sta lprio
+        jsr atir
+.uj     lda jar
+        beq .ki2
+        dec jar
+        inc fut
+        cli
+        jsr munka
+        sei
+        dec fut
+        inc kt
+        inc kesz
+        lda jar                 ; line 236 has passed meanwhile
+        beq .ki2
+-       bit $d011
+        bmi .sor
+        lda $d012
+        cmp #36
+        bcc .sor
+        cmp #236
+        bcc .keso
+        cmp #251                ; the change must not fall into the last two rows of the picture
+        bcc -
+.sor    lda $d012               ; nor into the middle of a line
+-       cmp $d012
+        beq -
+        jmp .valt
+.keso   inc kihagy
+        lda jar                 ; not more than one frame can be made up
+        cmp #3
+        bcc .ki2
+        lda #2
+        sta jar
+.ki2    jmp irqv
+        }
 ZVEG:
         !if * > NPL { !error "zene hossz ", * }
 * = $9e00

@@ -4,7 +4,7 @@ atvet2
         beq -
         sei
         jsr vicbe
-        lda #<283               ; az elso kocka elokeszitese hosszabb: korabban kezdjuk (kulonben egy kep pelyhek nelkul marad)
+        !if NTSC { lda #4 } else { lda #<283 }               ; az elso kocka elokeszitese hosszabb: korabban kezdjuk (kulonben egy kep pelyhek nelkul marad)
         sta $d012
         lda #2
         sta $dd00

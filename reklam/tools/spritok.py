@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Sprite-ok $4800-tol: 12 hopehely (3 meret x 4 fordulat), pont, csomo, arcedula 8 fazisa (egyenkent 3x2 tobbszinu sprite), zsinor.  Kimenet: build/sprite.bin, build/sprite.inc, build/sprite.png"""
+import os
 import numpy as np
 from PIL import Image
 K, NEV = [], {}
@@ -17,7 +18,7 @@ for R, v in ((3.1, .75), (5.2, .62), (7.4, .72)):
 uj('S_PONT', (X - 7.5) ** 2 + (Y - 7.5) ** 2 < 10.5)
 uj('S_CSOMO', ((X - 12) / 11.5) ** 2 + ((Y - 10) / 9.) ** 2 + .16 * np.sin(X * 1.3) + .13 * np.sin(Y * 1.7 + X * .6) < 1)
 # --- arcedula: 36x42 dupla keppont; 0 ures, 1 kontur/szoveg ($d025), 2 alap (a sprite szine), 3 csillanas ($d026)
-B = np.unpackbits(np.fromfile('/usr/share/vice/C64/chargen-901225-01.bin', np.uint8)[:2048].reshape(256, 8), axis=1).reshape(256, 8, 8)
+B = np.unpackbits(np.fromfile(os.environ.get('CHARGEN', '/usr/share/vice/C64/chargen-901225-01.bin'), np.uint8)[:2048].reshape(256, 8), axis=1).reshape(256, 8, 8)
 kod = lambda ch: ord(ch) - 64 if ch.isalpha() else ord(ch)
 def ir(k, s, y, mag=1, szel=8, szin=1):
     x = (36 - len(s) * szel) // 2 + (szel == 7)

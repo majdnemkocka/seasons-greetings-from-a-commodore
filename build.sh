@@ -4,7 +4,8 @@
 set -e
 cd "$(dirname "$0")"; D=$PWD
 export BITFIRE=${BITFIRE:-$HOME/w/bitfire} KARACSONY=$D/karacsony GYERTYA=$D/gyertya
-mkdir -p ki
+mkdir -p ki; LEMEZ=karacsony-teljes; [ "${NTSC:-0}" = 0 ] || LEMEZ=$LEMEZ-ntsc     # NTSC=1 ./build.sh: the disk for 60 Hz machines
+export NTSC=${NTSC:-0}
 if [ -z "$CSAK_LEMEZ" ]; then
   python3 tools/felirat.py > ki/felirat.log
   ./karacsony/build.sh > ki/karacsony.log 2>&1 || { tail ki/karacsony.log; exit 1; }
@@ -17,10 +18,10 @@ if [ -z "$CSAK_LEMEZ" ]; then
 fi
 # --- a lemez; a fajlok sorrendje maga a forgatokonyv
 cd karacsony; z=../
-tools/lemez.sh $D/ki/karacsony-teljes.d64 build/n1.lz build/n2.lz build/veg.prg build/e1.prg build/e2.prg build/lakoB.prg build/h.lz build/f3.lz zoom/build/Z?.prg \
+tools/lemez.sh $D/ki/$LEMEZ.d64 build/n1.lz build/n2.lz build/veg.prg build/e1.prg build/e2.prg build/lakoB.prg build/h.lz build/f3.lz zoom/build/Z?.prg \
   $z/fa/build/F1.lz $z/fa/build/F1b.lz $z/fa/build/F2.lz $z/fa/build/F3.lz $z/fa/build/F4.lz $z/fa/build/F5.lz $z/fa/build/F6.lz $z/fa/build/F7.lz \
   $z/gyertya/build/GY.lz $z/varos/build/V1.lz $z/varos/build/V2.lz $z/rozsa/build/R1.lz $z/rozsa/build/R2.lz $z/hoember/build/H1.lz $z/hoember/build/H2.lz \
   $z/reklam/build/R1.lz $z/reklam/build/R5.lz $z/reklam/build/R2.lz $z/reklam/build/R3.lz $z/reklam/build/R4.lz build/k1.lz build/k2.lz build/k4.lz build/k3.lz
 cd $D
 for r in fa/build/karacsonyfa gyertya/build/gyertya varos/build/varos rozsa/build/rozsaablak hoember/build/hoember reklam/build/reklam; do [ ! -f $r.prg ] || cp $r.prg ki/; done
-sha1sum ki/karacsony-teljes.d64; c1541 -attach ki/karacsony-teljes.d64 -list 2>/dev/null | tail -1
+sha1sum ki/$LEMEZ.d64; c1541 -attach ki/$LEMEZ.d64 -list 2>/dev/null | tail -1

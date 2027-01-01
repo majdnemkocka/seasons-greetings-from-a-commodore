@@ -9,7 +9,7 @@ def cimke(q, f='ro'):
         w = l.split()
         if w[0] == q: return int(w[2][1:], 16)
 def fordit(lemez, kov, ki):
-    open('build/kapcsolok.inc', 'w').write(f'LEMEZ = {lemez}\nKOV = {kov}\nMERES = {int(e("MERES", 0))}\nLASSU = {int(e("LASSU", 0))}\n')
+    open('build/kapcsolok.inc', 'w').write(f'LEMEZ = {lemez}\nKOV = {kov}\nMERES = {int(e("MERES", 0))}\nLASSU = {int(e("LASSU", 0))}\nNTSC = {int(e("NTSC", 0))}\n')
     subprocess.run(['acme', '-f', 'plain', '-l', 'build/za.lab', '-o', 'build/zona.bin', 'src/zaro.asm'], check=True)
     subprocess.run(['acme', '-f', 'cbm', f'-DZVEG={cimke("ZVEG", "za")}', '-l', 'build/ro.lab', '-o', 'build/' + ki, 'src/rozsa.asm'], check=True); d = open('build/' + ki, 'rb').read(); assert d[:2] == b'\x10\x08'; return d[2:]
 for f in ('rozsaablak.prg', 'R1.lz'): os.path.exists('build/' + f) and os.remove('build/' + f)

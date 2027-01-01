@@ -17,6 +17,11 @@ ZKF     = $4000 + S_CSOMOZ * 64
         sei
         ldx #$ff
         txs
+        !if NTSC {
+        lda #$7f                ; no more music
+        sta $dc0d
+        lda $dc0d
+        }
         ldx #0
         txa
 -       sta Z_KEP,x
@@ -100,6 +105,14 @@ z_irq   pha
         sta $01
         lda #1
         sta $d019
+        !if NTSC {              ; every sixth frame stands still: 50 steps a second
+        dec z_6
+        bne +
+        lda #6
+        sta z_6
+        jmp .kv
+z_6     !byte 6
++       }
         inc zvkt
         bne *+4
         inc zn
@@ -154,7 +167,7 @@ z_irq   pha
         lsr
         adc #8
         sta $d416
-        pla
+.kv     pla
         sta $01
         pla
         tay
@@ -162,7 +175,7 @@ z_irq   pha
         tax
         pla
         rti
-z_sid   !byte 0,$20,0,0,$10,0,0, 0,0,0,0,0,0,0, 0,$18,0,0,$81,$aa,$a8, 0,8,$84,$1a
+z_sid   !byte 0,$20,0,0,$10,0,0, 0,0,0,0,0,0,0, NTSC*$1f,$18-NTSC,0,0,$81,$aa,$a8, 0,8,$84,$1a
 z_y0    !byte 96,140,80,170,120,200,150,66
 z_x     !byte 90,140,176,205,20,60,232,50
 z_f     !byte 0,20,40,9,33,50,14,27
